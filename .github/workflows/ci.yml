@@ -28,6 +28,12 @@ jobs:
       - name: Build GolombSidonCert and Audit All Main Theorems (0 sorry, 0 native_decide)
         working-directory: lean4
         run: |
+          lake build GolombSidonCert.SidonWTTheory GolombSidonCert.ShiftedPolymatroid
+          lake build GolombSidonCert.Generated.WTExplicitK30 GolombSidonCert.Generated.WTAsymptotic GolombSidonCert.Generated.BaselineDuals
+          for n in 7 8 9 10 11 12 13 14 18 19 21 23 25 26 27; do
+            echo "Building Golomb_n${n}..."
+            lake build "GolombSidonCert.Generated.Golomb_n${n}"
+          done
           lake build
           OUT=$(lake env lean scripts/verify_axioms.lean)
           echo "$OUT"
