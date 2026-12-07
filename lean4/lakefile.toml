@@ -1,0 +1,10 @@
+name = "golomb_sidon_cert"
+version = "1.0.0"
+defaultTargets = ["GolombSidonCert"]
+
+[leanOptions]
+pp.unicode.fun = true
+autoImplicit = false
+
+[[lean_lib]]
+name = "GolombSidonCert"

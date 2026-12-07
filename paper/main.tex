@@ -1,0 +1,850 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{hyperref}
+\usepackage{enumitem}
+
+\setlength{\emergencystretch}{2em}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue,
+  citecolor=blue,
+  urlcolor=blue
+}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\newtheorem{remark}[theorem]{Remark}
+
+\DeclareMathOperator{\diam}{diam}
+\DeclareMathOperator{\supp}{supp}
+\newcommand{\RR}{\mathbb{R}}
+\newcommand{\NN}{\mathbb{N}}
+\newcommand{\ZZ}{\mathbb{Z}}
+\newcommand{\QQ}{\mathbb{Q}}
+\newcommand{\cA}{\mathcal{A}}
+\newcommand{\cP}{\mathcal{P}}
+\newcommand{\EV}[1]{\mathbf{E}\left[#1\right]}
+\newcommand{\norm}[1]{\left\lVert #1 \right\rVert}
+\newcommand{\abs}[1]{\left\lvert #1 \right\rvert}
+\newcommand{\ind}{\mathbf{1}}
+
+\title{On the Uniform Distribution, Diameter, and Shifted-Rank Polymatroid Bounds\\
+for Sidon Sets and Golomb Rulers}
+
+\author{Katsutoshi Hashimoto\\
+\small Independent Researcher, Kyoto, Japan\\
+\small \texttt{ramuza0113@gmail.com} \quad ORCID: \href{https://orcid.org/0009-0009-8292-5085}{0009-0009-8292-5085}}
+
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+A $\gamma$-Golomb ruler is a finite set $\cA \subset \ZZ$ in which every nonzero integer occurs at most $\gamma$ times as a difference $a - b$ of elements $a, b \in \cA$; when $\gamma = 1$, $\cA$ is a Sidon set (or classical Golomb ruler). Recently, Carter, O'Bryant, and Tao formulated a window-and-table (WT-triple) convolution method yielding explicit lower bounds on the diameter of $\gamma$-Golomb rulers together with quantitative bounds on their uniform distribution and maximum adjacent gap, and conjectured that a factor of $\sqrt{2}$ could be saved in both distributional theorems (Conjecture~4.1 of \texttt{arXiv:2610.36207}). In this paper we prove both parts of this conjecture unconditionally. First, by replacing split two-table testing with a single two-level step table whose internal transition satisfies an exact quadratic cancellation, we reduce the uniform-distribution constant from $\sqrt{8\alpha\beta}$ to $2\sqrt{\alpha\beta}$. Second, by excising an empty interior subinterval from the deterministic plateau of a single table, we establish the sharp maximum-gap bound $\max_{1 \le i < k}(a_{i+1} - a_i) < (2\sqrt{\beta(\alpha+\upsilon)} - b)k^{3/2}/\gamma + 2$ for arbitrary (not necessarily strong) WT-triples, repairing and generalizing to all $\gamma \ge 1$ an assertion of Cilleruelo for Sidon sets. Third, we show that the inner two-sided table optimization for asymmetric step-function ensembles reduces via a constant-one primal identity to a single nonnegative least-squares problem, and construct 64-bit dyadic ($D = 2^{20}$) strong WT-triple witnesses certified in the \textsf{Lean~4} proof assistant. These witnesses improve the asymptotic Sidon diameter constant to $2\sqrt{\alpha\beta} < 94289/50000 = 1.88578$ for $k \ge 475$ (below the heuristic $1.886$ lower-bound estimate of Carter, O'Bryant, and Tao, and improving the vector-valued smoothing bound of Hou and Zhao) and improve the all-$k$ explicit Sidon bound to $2\sqrt{\alpha\beta} < 1889721/1000000 = 1.889721$ without relying on external distributed exhaustive searches for $k \le 28$. Finally, for finite $n$-mark Golomb rulers $G(n)$, we characterize the exact ceiling of the unshifted order-statistic polymatroid linear program for $7 \le n \le 30$ and introduce a shifted-rank small-difference polymatroid branch-and-cut hierarchy, formally closing $G(7) = 25$, $G(8) = 34$, $G(9) = 44$, and $G(10) = 55$ and improving eleven further formal lower bounds for $11 \le n \le 27$. Whereas real-variable integration steps are proved analytically, all algebraic cancellations, CPU-optimized 64-bit dyadic WT-triple witnesses, and finite Golomb ruler proof trees are machine-checked in pure-kernel \textsf{Lean~4} and cross-checked by an independent zero-float rational verifier.
+
+\medskip
+\noindent\textbf{Keywords:} Sidon sets, Golomb rulers, uniform distribution, adjacent gaps, polymatroid linear programming, formal verification.
+
+\smallskip
+\noindent\textbf{Mathematics Subject Classification (2020):} 11B75, 05D05, 11B13, 90C57, 68V15.
+\end{abstract}
+
+\section{Introduction}\label{sec:intro}
+
+Let $\gamma \ge 1$ be an integer. A finite set $\cA = \{a_1 < a_2 < \dots < a_k\} \subset \ZZ$ is called a \emph{$\gamma$-Golomb ruler} if for every nonzero integer $d \neq 0$ there are at most $\gamma$ ordered pairs $(a, b) \in \cA^2$ such that $a - b = d$. Its \emph{diameter} (or \emph{length}) is $\diam(\cA) \coloneqq a_k - a_1$. When $\gamma = 1$, $\cA$ is a \emph{Sidon set} (also called a $B_2$-set or classical Golomb ruler), and we denote by
+\[
+  G(n) \coloneqq \min\{\diam(\cA) : \cA \subset \ZZ,\; \abs{\cA} = n,\; \cA \text{ is a $1$-Golomb ruler}\}
+\]
+the minimum length of an $n$-mark Golomb ruler.
+
+The interplay between the cardinality $k = \abs{\cA}$ and the diameter $N - 1 = \diam(\cA)$ of a Sidon set $\cA \subseteq [1, N]$ has been studied extensively since Singer~\cite{Singer1938} and Erd\H{o}s and Tur\'an~\cite{ErdosTuran1941}; see Lindstr\"om~\cite{Lindstrom1969}, Cilleruelo~\cite{Cilleruelo2000,Cilleruelo2010}, O'Bryant~\cite{OBryant2004}, Balogh, F\"uredi, and Roy~\cite{BaloghFurediRoy2023}, and Carter, Hunter, and O'Bryant~\cite{CarterHunterOBryant2025}. Writing $\diam(\cA) = (k^2 - b_k k^{3/2})/\gamma$, Erd\H{o}s and Tur\'an's argument shows that $b_k \le 2$ for all $k > \gamma$ (made fully explicit for $\gamma$-Golomb rulers by Caicedo, Martos, and Trujillo~\cite{CaicedoMartosTrujillo2015}), while projective-plane difference sets of Singer~\cite{Singer1938} show that $\limsup_{k \to \infty} b_k \ge 0$. Following the $0.998$ barrier broken by Balogh, F\"uredi, and Roy~\cite{BaloghFurediRoy2023} and refined by Carter, Hunter, and O'Bryant~\cite{CarterHunterOBryant2025} ($\limsup b_k \le 1.98183$), two recent developments in 2026 substantially lowered the upper bound on $\limsup b_k$:
+\begin{enumerate}[label=(\arabic*),noitemsep]
+  \item Hou and Zhao~\cite{HouZhao2026} introduced a vector-valued kernel--boundary system with symmetric boundary profiles, obtaining $\abs{\cA} \le N^{1/2} + 0.9435\, N^{1/4} + O(1)$ (corresponding to $\limsup b_k \le 2 \times 0.9434926 = 1.8869852$).
+  \item Carter, O'Bryant, and Tao~\cite{CarterOBryantTao2026} formulated an explicit random \emph{window-and-table} (\emph{WT-triple}) framework, proving $\diam(\cA) \ge k^2 - 1.88607\, k^{3/2}$ for $k \ge 483$ (corresponding to $\sqrt{\alpha\beta} \le 0.943034$) as well as an explicit all-$k$ bound $\diam(\cA) \ge k^2 - 1.89\, k^{3/2}$ for all $k \ge 1$ (from a WT-triple with $2\sqrt{\alpha\beta} \le 1.8898801$ for $k \ge 30$).
+\end{enumerate}
+
+Beyond diameter bounds, Carter, O'Bryant, and Tao~\cite{CarterOBryantTao2026} applied strong WT-triples to two distributional properties of dense $\gamma$-Golomb rulers satisfying $\diam(\cA) \le (k^2 - b k^{3/2})/\gamma$: uniform mark distribution $\abs{a_\ell - (\ell/k)a_k}$ (following Erd\H{o}s and Freud~\cite{ErdosFreud1991}, Graham~\cite{Graham1996}, Cilleruelo~\cite{Cilleruelo2000}, and Eberhard and Manners~\cite{EberhardManners2023}) and the maximum adjacent gap $\max_{1 \le i < k}(a_{i+1} - a_i)$. Because their proof split the ruler indicator into two pieces $f = f_1 + f_2$ tested against two separate tables $t_1$ and $t_2$, the table-excess parameter $\alpha$ entered with multiplicity $2$, introducing an extra factor of $\sqrt{2}$ in both theorems: $\sqrt{\sqrt{8\alpha\beta} - b}$ in the uniform-distribution bound and $\sqrt{8\beta(\alpha + \upsilon)} - b$ in the maximum-gap bound. In Conjecture~4.1 of~\cite{CarterOBryantTao2026}, Carter, O'Bryant, and Tao conjectured that this factor of $\sqrt{2}$ can be removed in both theorems, noting in particular that for $(\upsilon, \alpha, \beta) = (1, 1, 1)$ and $\gamma = 1$ this would recover Cilleruelo's maximum-gap bound $(2\sqrt{2} - b)k^{3/2} + O(k)$~\cite[Corollary~6]{Cilleruelo2010}, whose original proof relied on an erroneous multi-progression inequality~\cite[Theorem~2]{Cilleruelo2010}.
+
+In parallel with asymptotic analysis, there has been growing interest in formal proof verification of finite extremal combinatorics bounds in proof assistants such as \textsf{Lean~4}, notably within the \emph{Leaps in Bounds} repository~\cite{LeapsInBounds2026}. While constructive upper-bound families~\cite{AtkinsonHassenklover1984,DogonRokicki2016} and classical and distributed exhaustive searches~\cite{Shearer1990,DistributedNetOGR28} have determined $G(n)$ up to $n = 28$ over multi-year campaigns, formal kernel-verified lower bounds in \textsf{Lean~4} prior to this work were exact only for $n \le 6$ and remained strictly below $G(n)$ for every $7 \le n \le 30$, being stalled at the integer ceiling of an unshifted order-statistic linear program.
+
+\subsection{Summary of Main Results}
+
+This work makes four main contributions connecting the continuous WT-triple theory of dense $\gamma$-Golomb rulers with discrete formal lower-bound hierarchies for finite Golomb rulers.
+
+First, we prove both parts of Conjecture~4.1 of Carter, O'Bryant, and Tao~\cite{CarterOBryantTao2026} unconditionally. Recall from~\cite[Definition~2.1]{CarterOBryantTao2026} (reproduced in Definition~\ref{def:wt-triple} below) that a \emph{WT-triple} $(\upsilon, \alpha, \beta)$ is a triple of positive real numbers witnessed by coupled random integrable functions $(w, t)$ on $[0, \upsilon]$ and $[-\upsilon, \sigma]$ ($\sigma \ge 2\upsilon$), and that $(\upsilon, \alpha, \beta)$ is \emph{strong} if $w \ge 0$ and $t \ge 0$ pointwise.
+
+\begin{theorem}[Sharp uniform distribution of dense $\gamma$-Golomb rulers]\label{thm:ud-sharp}
+Let $(\upsilon, \alpha, \beta)$ be a strong WT-triple. Fix $b \in \RR$, an integer $\gamma \ge 1$, and $\delta \in (0, \tfrac{1}{2}]$. Let $\cA = \{0 = a_1 < a_2 < \dots < a_k\}$ be a $\gamma$-Golomb ruler with $\diam(\cA) \le (k^2 - b k^{3/2})/\gamma$, and let $1 \le \ell \le k$ be an integer satisfying $\min\{\ell, k - \ell\} \le \delta k$. Then as $k \to \infty$,
+\begin{equation}\label{eq:ud-sharp}
+  \abs{a_\ell - \frac{\ell}{k} a_k}
+  \le \frac{\sqrt{\delta(1 - \delta)}}{\gamma}\sqrt{\max\{0,\, 2\sqrt{\alpha\beta} - b\}}\; k^{7/4}
+      + O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2}),
+\end{equation}
+where the implicit constant in $O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$ is uniform in $\ell$ and $\delta$. Equivalently, the condition $\min\{\ell, k - \ell\} \le \delta k$ may be replaced by $\min\{\ell, k - \ell\} \le \delta(k + 1)$ as in~\cite[Theorem~2.4 and Conjecture~4.1]{CarterOBryantTao2026}, at the cost of adjusting the implicit $O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$ constant.
+\end{theorem}
+
+\begin{theorem}[Sharp maximum adjacent gap in dense $\gamma$-Golomb rulers]\label{thm:gap-sharp}
+Let $(\upsilon, \alpha, \beta)$ be any WT-triple (not required to be strong), let $\gamma \ge 1$ be an integer, and let $b \in \RR$. If $\cA = \{a_1 < a_2 < \dots < a_k\}$ is a $\gamma$-Golomb ruler satisfying $\diam(\cA) \le (k^2 - b k^{3/2})/\gamma$ and
+\begin{equation}\label{eq:gap-k0}
+  k \ge \max\left\{\gamma + 1,\; 4\left(1 + \upsilon\sqrt{\frac{\beta}{\alpha + \upsilon}}\right)^2\right\},
+\end{equation}
+then
+\begin{equation}\label{eq:gap-sharp}
+  \max_{1 \le i < k}(a_{i+1} - a_i)
+  < \left(2\sqrt{\beta(\alpha + \upsilon)} - b\right)\frac{k^{3/2}}{\gamma} + 2.
+\end{equation}
+\end{theorem}
+
+Notice that Theorem~\ref{thm:gap-sharp} improves Theorem~2.5 of~\cite{CarterOBryantTao2026} in three respects simultaneously: it saves the factor of $\sqrt{2}$ on the leading constant ($\sqrt{8\beta(\alpha+\upsilon)} \mapsto 2\sqrt{\beta(\alpha+\upsilon)}$), replaces the $O_{\gamma,b}(k)$ conjectured remainder in Conjecture~4.1 of~\cite{CarterOBryantTao2026} by the explicit constant $+2$, and removes the strong nonnegativity hypothesis $w \ge 0, t \ge 0$. Substituting the deterministic Erd\H{o}s--Tur\'an WT-triple $(1, 1, 1)$ (for which $4(1 + 1/\sqrt{2})^2 = 6 + 4\sqrt{2} < 11.66 < 12$, and for which $\beta(\alpha + \upsilon) = 2$ is minimal among all WT-triples by~\cite[Theorem~5.5]{CarterOBryantTao2026}) immediately yields the following corollary, repairing Cilleruelo's flawed proof for $\gamma = 1$~\cite[Corollary~6]{Cilleruelo2010} and extending it to all $\gamma \ge 1$.
+
+\begin{corollary}[Explicit repair and $\gamma$-Golomb generalization of Cilleruelo's gap bound]\label{cor:cilleruelo-gap}
+Let $\gamma \ge 1$ be an integer, $b \in \RR$, and $k \ge \max\{\gamma + 1, 12\}$. Every $k$-element $\gamma$-Golomb ruler $\cA = \{a_1 < \dots < a_k\}$ with $\diam(\cA) \le (k^2 - b k^{3/2})/\gamma$ satisfies
+\[
+  \max_{1 \le i < k}(a_{i+1} - a_i) < \left(2\sqrt{2} - b\right)\frac{k^{3/2}}{\gamma} + 2.
+\]
+\end{corollary}
+
+Second, we analyze the two-sided step-function optimization problem for random WT-triples and construct exact 64-bit dyadic ($D = 2^{20}$) strong WT-triple certificates verified in the \textsf{Lean~4} kernel. We show (Theorem~\ref{thm:nnls-duality}) that for any asymmetric step-function window ensemble $(p, W)$, the constant-one table vector $H \equiv \ind$ satisfies the convolution boundary equation identically, reducing the quadratic-over-linear table optimization to a single nonnegative least-squares (NNLS) problem solvable to machine precision in milliseconds and amenable to envelope-gradient refinement. Rounding and repairing at dyadic denominator $D = 2^{20} = 1{,}048{,}576$ ($D^3 = 2^{60}$) gives the following certified bounds.
+
+\begin{theorem}[Certified 64-bit dyadic strong WT-triples and Sidon set bounds]\label{thm:dyadic-sidon}
+There exist explicit 6-atom strong WT-triples with dyadic step-function witnesses at scale $D = 2^{20}$, machine-checked in pure-kernel \textsf{Lean~4}, with exact rational parameters:
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item \emph{Explicit small-threshold witness} ($\upsilon = 3$, $N = 96$, $K = 6$):
+  \[
+    \alpha = \frac{30788186914521757749}{18446744073709551616},\qquad
+    \beta  = \frac{2408966214908153}{4503599627370496},
+  \]
+  satisfying $2\sqrt{\alpha\beta} = 1.88972086\dots < \frac{1889721}{1000000} = 1.889721$ and $4(1 + 3\sqrt{\beta/\alpha})^2 = 29.1241\dots < 30$.
+  \item \emph{Asymptotic witness} ($\upsilon = 10$, $N = 300$, $K = 6$):
+  \[
+    \alpha = \frac{8244559019729719693}{8646911284551352320},\qquad
+    \beta  = \frac{134377085651697585}{144115188075855872},
+  \]
+  satisfying $2\sqrt{\alpha\beta} = 1.88577963\dots < \frac{94289}{50000} = 1.88578$ ($\sqrt{\alpha\beta} < 0.94289$) and $4(1 + 10\sqrt{\beta/\alpha})^2 = 474.2855\dots < 475$.
+\end{enumerate}
+Combining (i) and (ii) with the diameter inequality of~\cite[Theorem~2.3]{CarterOBryantTao2026}, our pure-kernel \textsf{Lean~4} lower bounds for $2 \le k \le 29$ (with no reliance on external exhaustive computations for $k \le 28$), and Theorem~\ref{thm:ud-sharp} yields:
+\begin{enumerate}[label=(\alph*),noitemsep]
+  \item For every Sidon set $\cA$ with $k \ge 2$ elements (and trivially for $k = 1$ in the simplified form),
+  \[
+    \diam(\cA) \ge k^2\left(\frac{1}{1 + 0.9448605/\sqrt{k}} - \frac{0.9448605}{\sqrt{k}}\right) - 1
+    > k^2 - 1.889721\, k^{3/2},
+  \]
+  and every Sidon set $\cA \subseteq [1, N]$ satisfies $\abs{\cA} \le N^{1/2} + 0.9448605\, N^{1/4} + 0.471$.
+  \item For every $\gamma$-Golomb ruler $\cA$ with $k \ge 475$ elements, $\diam(\cA) > (k^2 - 1.88578\, k^{3/2})/\gamma$; in particular, $\overline{b_\infty} \le 1.88577964 < 1.88578$, and every Sidon set $\cA \subseteq [1, N]$ with $\abs{\cA} \ge 475$ satisfies $\abs{\cA} \le N^{1/2} + 0.94289\, N^{1/4} + 0.448$ (and $\abs{\cA} \le N^{1/2} + 0.94288982\, N^{1/4} + 0.44453$ for all sufficiently large $N$).
+  \item Under the hypotheses of Theorem~\ref{thm:ud-sharp},
+  \[
+    \abs{a_\ell - \frac{\ell}{k} a_k}
+    \le \frac{\sqrt{\delta(1 - \delta)}}{\gamma}\sqrt{\max\{0,\, 1.88578 - b\}}\; k^{7/4}
+        + O_{\gamma,b}(k^{3/2}),
+  \]
+  improving the constant $2.668 - b$ of~\cite[Corollary~1.5]{CarterOBryantTao2026} to $1.88578 - b$.
+\end{enumerate}
+\end{theorem}
+
+In particular, Theorem~\ref{thm:dyadic-sidon}(ii) shows that the heuristic estimate $2\sqrt{\alpha\beta} \gtrsim 1.886$ suggested in Conjectures~5.2 and~5.3 of~\cite{CarterOBryantTao2026} can be strictly undercut below $1.88578$ at window width $\upsilon = 10$ using finer step resolution ($N = 300$) and envelope-gradient refinement.
+
+Third, we turn to finite Golomb rulers $G(n)$ for $7 \le n \le 30$. Let $g_r = a_{r+1} - a_r \ge 1$ ($0 \le r \le n - 2$) denote the adjacent gaps of an $n$-mark Golomb ruler. All pairwise differences $a_j - a_i = \sum_{r=i}^{j-1} g_r$ ($0 \le i < j < n$) are distinct positive integers, so every subset $P$ of index pairs satisfies $\sum_{(i,j) \in P}(a_j - a_i) \ge \binom{\abs{P}+1}{2}$. We prove (Proposition~\ref{prop:unshifted-ceiling}) that the integer ceiling of this unshifted order-statistic polymatroid linear program coincides identically with every previously formalized \textsf{Lean~4} lower bound for $7 \le n \le 30$ in~\cite{LeapsInBounds2026} ($24, 32, 43, 54, 67, \dots, 585, 630$), explaining why purely unshifted LP duals cannot advance further. By branching in increasing order on small differences $d = 1, 2, 3, \dots$ (either excluding $d$ globally from the difference set or assigning $g_r = d$ up to ruler reflection) and replacing $\binom{\abs{P}+1}{2}$ on the remaining free pairs $P \subseteq \cP_{\mathrm{free}}$ by the shifted rank functional
+\[
+  \Phi_E(\abs{P}) \coloneqq \min_{\substack{S \subset \NN_{\ge 1} \setminus E \\ \abs{S} = \abs{P}}} \sum_{x \in S} x,
+\]
+where $E$ is the union of excluded differences and already-determined sub-interval sums, combined with inductively certified subruler cuts, we obtain compact pure-kernel \textsf{Lean~4} certificates for $15$ constants: exact formal determinations $G(7) = 25$, $G(8) = 34$, $G(9) = 44$, and $G(10) = 55$, together with strict lower-bound upgrades for $n \in \{11, 12, 13, 14, 18, 19, 21, 23, 25, 26, 27\}$ (Theorem~\ref{thm:shifted-polymatroid} and Table~\ref{tab:golomb-finite}).
+
+\subsection{Verification Architecture and Paper Organization}
+
+To ensure complete reliability between continuous analysis, numerical optimization, and finite proof trees, our verification architecture separates real-analytic reductions from exact algebraic and discrete certificates:
+\begin{itemize}[noitemsep]
+  \item \emph{Pure-kernel \textsf{Lean~4} formalization} (\texttt{v4.36.0}, zero \texttt{sorry}, zero \texttt{native\_decide}, depending only on standard foundational axioms): verifies the polynomial boundary and discriminant identities underlying Theorem~\ref{thm:ud-sharp}, the division-free integer inequality underlying Theorem~\ref{thm:gap-sharp}, both 64-bit dyadic strong WT-triple witnesses of Theorem~\ref{thm:dyadic-sidon}, the general soundness theorem of the shifted-rank polymatroid tree checker, all $28$ baseline duals ($2 \le n \le 29$), and all $15$ finite Golomb ruler trees.
+  \item \emph{Independent zero-float verifier}: a standalone Python script using only the standard library (\texttt{fractions.Fraction} and arbitrary-precision integers, with zero floating-point operations) independently re-verifies every dyadic WT-triple inequality and every node of all $15$ shifted-rank polymatroid trees.
+\end{itemize}
+
+The remainder of the paper is organized as follows. Section~\ref{sec:distribution} reviews the WT-triple framework and proves Theorems~\ref{thm:ud-sharp} and~\ref{thm:gap-sharp}. Section~\ref{sec:nnls-dyadic} establishes the asymmetric two-sided NNLS duality reduction and proves Theorem~\ref{thm:dyadic-sidon}. Section~\ref{sec:shifted-polymatroid} develops the shifted-rank small-difference polymatroid hierarchy for finite Golomb rulers and presents the $15$ formal certificates. Section~\ref{sec:lean-verification} details the \textsf{Lean~4} formalization and trust boundary.
+
+\section{Resolution of Conjecture 4.1 on the Distribution of Dense \texorpdfstring{$\gamma$}{gamma}-Golomb Rulers}\label{sec:distribution}
+
+We adopt the conventions of Carter, O'Bryant, and Tao~\cite[Section~2]{CarterOBryantTao2026}. For compactly supported integrable functions $g, h : \RR \to \RR$, write $\tilde{g}(x) \coloneqq g(-x)$, $\langle g, h \rangle \coloneqq \int_{\RR} g(x) h(x)\,dx$, and $(g \ast h)(x) \coloneqq \int_{\RR} g(y) h(x - y)\,dy$, which satisfies the adjoint identity $\langle f \ast \tilde{g}, h \rangle = \langle f, h \ast g \rangle$. A coupled pair of random integrable functions $(w, t)$ consists of finite atom lists $(w_1, \dots, w_K)$ and $(t_1, \dots, t_K)$ drawn jointly with probabilities $p_1, \dots, p_K \ge 0$, $\sum_{i=1}^K p_i = 1$.
+
+\begin{definition}[WT-triple {\cite[Definition~2.1]{CarterOBryantTao2026}}]\label{def:wt-triple}
+A triple of positive real numbers $(\upsilon, \alpha, \beta)$ is a \emph{WT-triple} if there exist $\sigma \ge 2\upsilon$ and coupled random integrable functions $(w, t)$ supported on $[0, \upsilon]$ and $[-\upsilon, \sigma]$, respectively, such that:
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item $t(x) = 1$ deterministically for $x \in (0, \sigma - \upsilon)$;
+  \item $\int_0^\upsilon w(x)\,dx = 1$ deterministically;
+  \item $\EV{\norm{t}_2^2} \le \sigma + \alpha$;
+  \item $\EV{\norm{w}_2^2} \le \beta$;
+  \item $\EV{(w \ast \tilde{w})(x)} \ge 0$ for all $x \in \RR$;
+  \item $\EV{(w \ast t)(x)} \ge 1$ for all $x \in (0, \sigma)$.
+\end{enumerate}
+If $(w, t)$ can be chosen with $w \ge 0$ and $t \ge 0$ pointwise, then $(\upsilon, \alpha, \beta)$ is called a \emph{strong WT-triple}.
+\end{definition}
+
+Two structural properties of Definition~\ref{def:wt-triple} proved in~\cite[Lemmas~2.7 and~2.8]{CarterOBryantTao2026} will be used repeatedly:
+\begin{itemize}[noitemsep]
+  \item \emph{Scale invariance}: for every $\tau > 0$, $(\upsilon', \alpha', \beta') \coloneqq (\upsilon/\tau, \alpha/\tau, \beta\tau)$ is again a (strong) WT-triple, obtained by rescaling $w_\tau(x) = \tau w(\tau x)$ and $t_\tau(x) = t(\tau x)$.
+  \item \emph{Plateau stretching from fixed boundary caps}: if $(\sigma_0; w, t_0)$ witnesses $(\upsilon', \alpha', \beta')$, let $t_L(x) \coloneqq t_0(x)$ for $x \in [-\upsilon', 0]$ and $t_R(u) \coloneqq t_0(\sigma_0 - \upsilon' + u)$ for $u \in [0, \upsilon']$. Then for \emph{every} $\sigma \ge 2\upsilon'$, defining
+  \begin{equation}\label{eq:plateau-stretch}
+    t_\sigma(x) \coloneqq
+    \begin{cases}
+      t_L(x), & x \in [-\upsilon', 0], \\
+      1, & x \in (0, \sigma - \upsilon'), \\
+      t_R(x - (\sigma - \upsilon')), & x \in [\sigma - \upsilon', \sigma], \\
+      0, & \text{otherwise},
+    \end{cases}
+  \end{equation}
+  yields a valid witness $(\sigma; w, t_\sigma)$ sharing the exact same random window $w$ and the exact same boundary integrals
+  \begin{equation}\label{eq:boundary-caps}
+    E_L \coloneqq \EV{\int_{-\upsilon'}^0 t_L(x)^2\,dx}, \qquad
+    E_R \coloneqq \EV{\int_0^{\upsilon'} t_R(u)^2\,du}, \qquad
+    I_R \coloneqq \EV{\int_0^{\upsilon'} t_R(u)\,du},
+  \end{equation}
+  with $E_L + E_R - \upsilon' = \EV{\norm{t_0}_2^2} - \sigma_0 \le \alpha'$.
+\end{itemize}
+
+Furthermore, for any $k$-element $\gamma$-Golomb ruler $\cA = \{0 = a_1 < \dots < a_k\}$, define the scaled indicator density
+\[
+  f(x) \coloneqq k^{3/2} \sum_{i=1}^k \ind_{[a_i, a_i + 1)}(k^{3/2} x),
+\]
+which satisfies $f \ge 0$, $\supp(f) \subseteq [0, (a_k + 1)k^{-3/2})$, and $\norm{f}_1 = k$. Whenever $(\upsilon', \alpha', \beta')$ is a WT-triple, Condition~(v) ($\EV{w \ast \tilde{w}} \ge 0$), Condition~(ii) ($\int w = 1$), and Condition~(iv) ($\EV{\norm{w}_2^2} \le \beta'$) imply via the tent-function autocorrelation bound of~\cite[Claim~1]{CarterOBryantTao2026} that for $k > \gamma$,
+\begin{equation}\label{eq:f-w-upper}
+  \EV{\norm{f \ast \tilde{w}}_2^2}
+  \le \gamma k^{3/2} + (k - \gamma)\beta'
+  < \gamma k^{3/2} + \beta' k \eqqcolon M_k.
+\end{equation}
+
+\subsection{Two-Level Step Tables and Proof of Theorem~\ref{thm:ud-sharp}}
+
+The loss of $\sqrt{2}$ in~\cite[Theorem~2.4]{CarterOBryantTao2026} arises from bounding $\EV{\norm{f \ast \tilde{w}}_2^2} \ge \EV{\norm{f_1 \ast \tilde{w}}_2^2} + \EV{\norm{f_2 \ast \tilde{w}}_2^2}$ and testing $f_1 \ast \tilde{w}$ and $f_2 \ast \tilde{w}$ against two separate tables, paying $\alpha'$ twice (for four boundary caps). Instead, we test $f \ast \tilde{w}$ directly against a \emph{single two-level step table} constructed by superimposing two plateau-stretched witnesses sharing the same caps $(t_L, t_R)$. The key observation is the following exact cancellation at the internal step.
+
+\begin{lemma}[Two-level step-table $L^2$ bound]\label{lem:two-level-l2}
+Let $(\upsilon', \alpha', \beta')$ be a strong WT-triple with plateau-stretched family $\{(\sigma; w, t_\sigma)\}_{\sigma \ge 2\upsilon'}$ defined by~\eqref{eq:plateau-stretch}. Suppose $\sigma_1 \ge 2\upsilon'$ and $\sigma_{\mathrm{full}} \ge \sigma_1 + \upsilon'$, and write $\sigma_2 \coloneqq \sigma_{\mathrm{full}} - \sigma_1 \ge \upsilon'$. For any real weights $c_1 \ge c_2 \ge 0$, define
+\[
+  T(x) \coloneqq c_2\, t_{\sigma_{\mathrm{full}}}(x) + (c_1 - c_2)\, t_{\sigma_1}(x).
+\]
+Then:
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item $\EV{(w \ast T)(y)} \ge c_1$ for all $y \in (0, \sigma_1)$, and $\EV{(w \ast T)(y)} \ge c_2$ for all $y \in [\sigma_1, \sigma_{\mathrm{full}})$;
+  \item $\EV{\norm{T}_2^2}$ satisfies the upper bound
+  \begin{equation}\label{eq:two-level-l2}
+    \EV{\norm{T}_2^2}
+    \le c_1^2 (\sigma_1 + \alpha') + c_2^2 \sigma_2 + \frac{1}{2} c_2 (c_1 - c_2) \upsilon'.
+  \end{equation}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+For (i), note that $0 < \sigma_1 < \sigma_{\mathrm{full}}$. For $y \in (0, \sigma_1)$, Condition~(vi) gives both $\EV{(w \ast t_{\sigma_{\mathrm{full}}})(y)} \ge 1$ and $\EV{(w \ast t_{\sigma_1})(y)} \ge 1$; since $c_2 \ge 0$ and $c_1 - c_2 \ge 0$, linearity yields $\EV{(w \ast T)(y)} \ge c_2 + (c_1 - c_2) = c_1$. For $y \in [\sigma_1, \sigma_{\mathrm{full}})$, we have $\EV{(w \ast t_{\sigma_{\mathrm{full}}})(y)} \ge 1$, while $w \ge 0$ and $t_{\sigma_1} \ge 0$ imply $(w \ast t_{\sigma_1})(y) \ge 0$ pointwise, so $\EV{(w \ast T)(y)} \ge c_2$.
+
+For (ii), because $2\upsilon' \le \sigma_1 \le \sigma_{\mathrm{full}} - \upsilon'$, the support $[-\upsilon', \sigma_{\mathrm{full}}]$ partitions into five intervals with pairwise disjoint interiors:
+\begin{itemize}[noitemsep]
+  \item on $[-\upsilon', 0]$, $t_{\sigma_{\mathrm{full}}}(x) = t_{\sigma_1}(x) = t_L(x)$, so $T(x) = c_1 t_L(x)$ and $\EV{\int_{-\upsilon'}^0 T^2} = c_1^2 E_L$;
+  \item on $(0, \sigma_1 - \upsilon')$, $t_{\sigma_{\mathrm{full}}}(x) = t_{\sigma_1}(x) = 1$, so $T(x) = c_1$ and $\EV{\int_0^{\sigma_1 - \upsilon'} T^2} = c_1^2(\sigma_1 - \upsilon')$;
+  \item on $[\sigma_1 - \upsilon', \sigma_1]$, $t_{\sigma_{\mathrm{full}}}(x) = 1$ (since $\sigma_1 \le \sigma_{\mathrm{full}} - \upsilon'$) while $t_{\sigma_1}(x) = t_R(x - (\sigma_1 - \upsilon'))$, so
+  \begin{align*}
+    \EV{\int_{\sigma_1 - \upsilon'}^{\sigma_1} T(x)^2\,dx}
+    &= \EV{\int_0^{\upsilon'} \bigl(c_2 + (c_1 - c_2) t_R(u)\bigr)^2\,du} \\
+    &= c_2^2 \upsilon' + 2 c_2(c_1 - c_2) I_R + (c_1 - c_2)^2 E_R;
+  \end{align*}
+  \item on $(\sigma_1, \sigma_{\mathrm{full}} - \upsilon')$, $t_{\sigma_{\mathrm{full}}}(x) = 1$ and $t_{\sigma_1}(x) = 0$, giving $c_2^2(\sigma_{\mathrm{full}} - \sigma_1 - \upsilon') = c_2^2 \sigma_2 - c_2^2 \upsilon'$;
+  \item on $[\sigma_{\mathrm{full}} - \upsilon', \sigma_{\mathrm{full}}]$, $T(x) = c_2 t_R(x - (\sigma_{\mathrm{full}} - \upsilon'))$, giving $c_2^2 E_R$.
+\end{itemize}
+Summing all five contributions, the $+c_2^2 \upsilon'$ and $-c_2^2 \upsilon'$ terms cancel identically, leaving
+\[
+  \EV{\norm{T}_2^2}
+  = c_1^2 \sigma_1 + c_2^2 \sigma_2
+    + c_1^2 E_L + \bigl(c_2^2 + (c_1 - c_2)^2\bigr) E_R + 2 c_2 (c_1 - c_2) I_R - c_1^2 \upsilon'.
+\]
+Using the algebraic identity $c_2^2 + (c_1 - c_2)^2 = c_1^2 - 2 c_2(c_1 - c_2)$ (formalized in \textsf{Lean~4} as \texttt{two\_\allowbreak level\_\allowbreak step\_\allowbreak sq\_\allowbreak identity}), the boundary remainder rewrites as
+\[
+  c_1^2 (E_L + E_R - \upsilon') + 2 c_2 (c_1 - c_2) (I_R - E_R).
+\]
+Since $E_L + E_R - \upsilon' \le \alpha'$ and every real number $z$ satisfies $z - z^2 = \frac{1}{4} - (z - \frac{1}{2})^2 \le \frac{1}{4}$, integrating $t_R(u) - t_R(u)^2 \le \frac{1}{4}$ over $[0, \upsilon']$ and taking expectations gives $I_R - E_R \le \upsilon'/4$. Since $c_1^2 \ge 0$ and $2 c_2(c_1 - c_2) \ge 0$, inequality~\eqref{eq:two-level-l2} follows.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:ud-sharp}]
+Let $(\upsilon, \alpha, \beta)$ be a strong WT-triple, and set $\tau \coloneqq \gamma\sqrt{\alpha/\beta} > 0$, so that $(\upsilon', \alpha', \beta') = (\upsilon/\tau, \alpha/\tau, \beta\tau)$ is a strong WT-triple satisfying
+\begin{equation}\label{eq:tau-opt-ud}
+  \alpha'\gamma + \frac{\beta'}{\gamma} = \frac{\alpha\gamma}{\tau} + \frac{\beta\tau}{\gamma} = 2\sqrt{\alpha\beta}.
+\end{equation}
+Assume $k > \gamma$ (values $k \le \gamma$ are absorbed into the $O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$ term). First observe that we need only bound the upper deviation $\frac{\ell}{k} a_k - a_\ell$ from above uniformly over all $1 \le \ell \le k$: indeed, if $a_\ell - \frac{\ell}{k} a_k > 0$, then the reflected ruler $\cA' \coloneqq \{a_k - a_k < a_k - a_{k-1} < \dots < a_k - a_1\}$ is also a $k$-element $\gamma$-Golomb ruler with $a'_1 = 0$ and $\diam(\cA') = a_k \le (k^2 - b k^{3/2})/\gamma$, and its index $\ell' \coloneqq k + 1 - \ell$ satisfies $a'_{\ell'} = a_k - a_\ell$, so
+\[
+  \frac{\ell'}{k} a'_k - a'_{\ell'}
+  = \frac{k + 1 - \ell}{k} a_k - (a_k - a_\ell)
+  = \left(a_\ell - \frac{\ell}{k} a_k\right) + \frac{a_k}{k},
+\]
+where $0 \le a_k / k \le k / \gamma = O_\gamma(k) = O_\gamma(k^{3/2})$, while $d' \coloneqq \ell'/k = 1 - d + 1/k$ ($d \coloneqq \ell/k$) satisfies $d'(1 - d') \le d(1 - d) + 1/k$, so $\sqrt{d'(1 - d')}\,k^{7/4} \le \sqrt{d(1 - d)}\,k^{7/4} + k^{5/4}$ uniformly in all $1 \le \ell \le k$ by subadditivity $\sqrt{X + Y} \le \sqrt{X} + \sqrt{Y}$ ($X, Y \ge 0$). Thus an upper bound of the form
+\begin{equation}\label{eq:one-sided-target}
+  \frac{\ell}{k} a_k - a_\ell
+  \le \frac{\sqrt{d(1 - d)}}{\gamma}\sqrt{\max\{0,\, 2\sqrt{\alpha\beta} - b\}}\; k^{7/4}
+      + O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2}),
+  \qquad d \coloneqq \frac{\ell}{k},
+\end{equation}
+valid uniformly for all $1 \le \ell \le k$, immediately implies~\eqref{eq:ud-sharp} uniformly in $\ell$ and $\delta \in (0, \frac{1}{2}]$ because $t \mapsto t(1 - t)$ is increasing on $[0, \frac{1}{2}]$ and $\min\{d, 1 - d\} \le \delta$ (or $\min\{d, 1 - d\} \le \delta + \delta/k$ under $\min\{\ell, k-\ell\} \le \delta(k+1)$, where $(\delta + \delta/k)(1 - \delta) \le \delta(1 - \delta) + 1/k$ changes $\sqrt{d(1-d)}\,k^{7/4}$ by at most $k^{5/4}$ independently of $\delta$).
+
+To prove~\eqref{eq:one-sided-target}, assume $\frac{\ell}{k} a_k - a_\ell > 0$ (otherwise~\eqref{eq:one-sided-target} is immediate). Define
+\[
+  m_1 \coloneqq \max\left\{0,\; 2\upsilon' - \frac{a_\ell + 1}{k^{3/2}}\right\} \in [0, 2\upsilon'], \qquad
+  \sigma_1 \coloneqq \frac{a_\ell + 1}{k^{3/2}} + m_1 \ge 2\upsilon',
+\]
+and
+\[
+  m_2 \coloneqq \max\left\{0,\; \upsilon' - \frac{a_k - a_\ell}{k^{3/2}}\right\} \in [0, \upsilon'], \qquad
+  \sigma_{\mathrm{full}} \coloneqq \frac{a_k + 1}{k^{3/2}} + m_1 + m_2 \ge \sigma_1 + \upsilon',
+\]
+with $\sigma_2 \coloneqq \sigma_{\mathrm{full}} - \sigma_1 \ge \upsilon'$. Shift the ruler indicator rightward by $m_1$: let
+\[
+  f_{\mathrm{sh}}(x) \coloneqq f(x - m_1) = f_{\mathrm{sh},1}(x) + f_{\mathrm{sh},2}(x),
+\]
+where $f_{\mathrm{sh},1}$ sums the first $\ell$ shifted intervals $\bigl[\frac{a_i}{k^{3/2}} + m_1, \frac{a_i+1}{k^{3/2}} + m_1\bigr)$ ($1 \le i \le \ell$) and $f_{\mathrm{sh},2}$ sums the remaining $k - \ell$ shifted intervals ($\ell + 1 \le i \le k$). Because $0 = a_1 < \dots < a_\ell$ and $a_\ell + 1 \le a_{\ell+1} \le a_k$, we have $\supp(f_{\mathrm{sh},1}) \subseteq [m_1, \sigma_1) \subseteq [0, \sigma_1)$ (so $f_{\mathrm{sh},1}$ vanishes outside $(0, \sigma_1)$ except possibly at the measure-zero point $\{0\}$) with $\norm{f_{\mathrm{sh},1}}_1 = \ell$, and $\supp(f_{\mathrm{sh},2}) \subseteq [\sigma_1, \sigma_{\mathrm{full}})$ with $\norm{f_{\mathrm{sh},2}}_1 = k - \ell$. Translation invariance of $L^2$ norms preserves~\eqref{eq:f-w-upper}: $\EV{\norm{f_{\mathrm{sh}} \ast \tilde{w}}_2^2} = \EV{\norm{f \ast \tilde{w}}_2^2} \le M_k = \gamma k^{3/2} + \beta' k$.
+
+For any $x \ge 0$, apply Lemma~\ref{lem:two-level-l2} with $c_2 = 1$ and $c_1 = 1 + x \ge c_2$. By the adjoint formula and Lemma~\ref{lem:two-level-l2}(i),
+\[
+  \EV{\langle f_{\mathrm{sh}} \ast \tilde{w}, T \rangle}
+  = \EV{\langle f_{\mathrm{sh}}, w \ast T \rangle}
+  \ge (1 + x)\ell + (k - \ell)
+  = k + \ell x.
+\]
+Squaring and applying the Cauchy--Schwarz--Bunyakovsky inequality twice (first in $L^2(\RR)$ and then across the finite expectation $\EV{\cdot}$) together with Lemma~\ref{lem:two-level-l2}(ii) yields
+\[
+  (k + \ell x)^2
+  \le \EV{\norm{f_{\mathrm{sh}} \ast \tilde{w}}_2^2} \cdot \EV{\norm{T}_2^2}
+  \le M_k \left((1 + x)^2(\sigma_1 + \alpha') + \sigma_2 + \frac{1}{2} x \upsilon'\right)
+\]
+for every real $x \ge 0$. Rearranging into a quadratic polynomial $P(x) = A_2 x^2 + A_1 x + A_0 \ge 0$ for all $x \ge 0$ gives
+\begin{align*}
+  A_2 &\coloneqq M_k(\sigma_1 + \alpha') - \ell^2, \\
+  A_1 &\coloneqq 2 M_k(\sigma_1 + \alpha') + \tfrac{1}{2} M_k \upsilon' - 2 k \ell, \\
+  A_0 &\coloneqq M_k(\sigma_{\mathrm{full}} + \alpha') - k^2.
+\end{align*}
+Letting $x \to +\infty$ shows $A_2 \ge 0$ (and $A_2 > 0$ since setting $A_2 = 0$ with $P(x) \ge 0$ forces $A_1 \ge 0$). Set
+\[
+  \Delta \coloneqq d \sigma_{\mathrm{full}} - \sigma_1
+  = \frac{\frac{\ell}{k} a_k - a_\ell}{k^{3/2}} + \frac{d - 1}{k^{3/2}} - (1 - d)m_1 + d m_2.
+\]
+Observe that $\frac{\ell}{k} a_k - a_\ell = k^{3/2} \Delta + O_{\gamma,\upsilon,\alpha,\beta}(k^{3/2})$ because $\abs{m_1} \le 2\upsilon'$ and $\abs{m_2} \le \upsilon'$. Hence we may assume $\Delta > 0$ (otherwise $\frac{\ell}{k} a_k - a_\ell = O_{\gamma,\upsilon,\alpha,\beta}(k^{3/2})$ holds immediately). Notice also that if $A_1 \ge 0$, then
+\[
+  k\ell \le M_k\left(\sigma_1 + \alpha' + \tfrac{1}{4}\upsilon'\right),
+\]
+and since $M_k \sigma_{\mathrm{full}} - k^2 = (\gamma k^{3/2} + \beta' k)\bigl(\frac{a_k+1}{k^{3/2}} + m_1 + m_2\bigr) - k^2 \le \bigl(\beta' - b\gamma + \gamma^2(m_1 + m_2)\bigr)k^{3/2} + O_{\gamma,\beta'}(1) = O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$ (using $a_k \le (k^2 - b k^{3/2})/\gamma$, while $a_k \ge 0$ ensures $b \le k^{1/2}$ and in fact $b \le 2$ by~\cite[Theorem~2.6]{CarterOBryantTao2026}), dividing by $k M_k$ gives $d \sigma_{\mathrm{full}} - \sigma_1 \le O_{\gamma,b,\upsilon,\alpha,\beta}(1)$, i.e., $k^{3/2}\Delta = O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$.
+
+We may therefore assume $A_1 < 0$ and $A_2 > 0$. Evaluating $P(x) \ge 0$ at its positive minimizer $x^\star = -A_1 / (2 A_2) > 0$ gives the discriminant inequality $4 A_2 A_0 - A_1^2 \ge 0$ (formalized as \texttt{quad\_\allowbreak nonneg\_\allowbreak discriminant\_\allowbreak le}). Writing $A_{1,2} \coloneqq 2 A_1$ and $\Delta_k \coloneqq k \Delta = \ell \sigma_{\mathrm{full}} - k \sigma_1$, the exact polynomial identity formalized in \texttt{two\_\allowbreak level\_\allowbreak discriminant\_\allowbreak exact\_\allowbreak poly} states that
+\begin{align}
+  16 M_k^2 \Delta_k^2
+  &- 8 M_k \Bigl(2 M_k \alpha' k + M_k k \upsilon' + 2(2\ell - k)(M_k \sigma_{\mathrm{full}} - k^2)\Bigr)\Delta_k
+  \nonumber\\
+  &\le k^2(16 A_2 A_0 - A_{1,2}^2) + 16 M_k^2 \Delta_k^2
+  \nonumber\\
+  &\qquad\quad
+       - 8 M_k \Bigl(2 M_k \alpha' k + M_k k \upsilon' + 2(2\ell - k)(M_k \sigma_{\mathrm{full}} - k^2)\Bigr)\Delta_k
+  \nonumber\\
+  &= M_k \Bigl(16 \ell(k - \ell)\sigma_{\mathrm{full}}(M_k \sigma_{\mathrm{full}} - k^2)
+               + 16 k(k - \ell)\alpha'(M_k \sigma_{\mathrm{full}} - (k - \ell)k)
+  \nonumber\\
+  &\qquad\quad
+               - 8 k \ell \upsilon'(M_k \sigma_{\mathrm{full}} - k^2)
+               - 8 M_k k^2 \alpha' \upsilon'
+               - M_k k^2 (\upsilon')^2\Bigr),
+  \label{eq:disc-master}
+\end{align}
+where the inequality on the second line holds because $16 A_2 A_0 - A_{1,2}^2 = 4(4 A_2 A_0 - A_1^2) \ge 0$.
+
+Write $a_k = (k^2 - c k^{3/2})/\gamma$; by hypothesis and~\cite[Theorem~2.6]{CarterOBryantTao2026}, $b \le c \le 2$ for all $k > \gamma$. First, check the boundary cases $m_2 > 0$ and $m_1 > 0$. If $m_2 > 0$, then $a_k - a_\ell < \upsilon' k^{3/2}$ directly from the definition of $m_2$; since $\ell \le k$ and $a_k \ge 0$, we obtain $\frac{\ell}{k} a_k - a_\ell \le a_k - a_\ell < \upsilon' k^{3/2} = O_{\gamma,\upsilon,\alpha,\beta}(k^{3/2})$ immediately. Next, if $m_1 > 0$, then $a_\ell + 1 < 2\upsilon' k^{3/2}$, so $\sigma_1 = 2\upsilon' = O_{\upsilon'}(1)$. Since $A_2 \le M_k(2\upsilon' + \alpha') = O_{\gamma,\upsilon,\alpha,\beta}(k^{3/2})$ and
+\[
+  0 \le A_0 = M_k(\sigma_{\mathrm{full}} + \alpha') - k^2
+  \le \bigl(\beta' + \alpha'\gamma^2 - b\gamma + \gamma^2(m_1 + m_2)\bigr)k^{3/2} + O_{\gamma,\upsilon,\alpha,\beta}(k)
+  = O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2}),
+\]
+the discriminant inequality $A_1^2 \le 4 A_2 A_0$ yields $\bigl(2 k \ell - O_{\gamma,\upsilon,\alpha,\beta}(k^{3/2})\bigr)^2 \le O_{\gamma,b,\upsilon,\alpha,\beta}(k^3)$, forcing $\ell = O_{\gamma,b,\upsilon,\alpha,\beta}(k^{1/2})$. Consequently, whenever $m_1 > 0$, both $a_\ell < 2\upsilon' k^{3/2}$ and $\frac{\ell}{k} a_k \le \frac{\ell}{k}\frac{k^2 - b k^{3/2}}{\gamma} = O_{\gamma,b,\upsilon,\alpha,\beta}(k^{3/2})$, proving~\eqref{eq:one-sided-target} directly with no $k^{7/4}$ main term.
+
+We are left with the interior case $m_1 = m_2 = 0$, where $\sigma_{\mathrm{full}} = (a_k + 1)/k^{3/2} = \frac{k^{1/2} - c}{\gamma} + k^{-3/2}$ and $M_k \sigma_{\mathrm{full}} - k^2 = (\beta' - c\gamma)k^{3/2} + O_{\gamma,\beta'}(k)$. Dividing~\eqref{eq:disc-master} by $16 M_k^2 k^2$ (recalling $\Delta = \Delta_k / k$ and $M_k = \gamma k^{3/2} + \beta' k$) gives
+\[
+  \Delta^2 - 2 B_k \Delta \le C_k,
+\]
+where
+\[
+  \abs{B_k}
+  = \frac{\abs{2 M_k \alpha' k + M_k k \upsilon' + 2(2\ell - k)(M_k \sigma_{\mathrm{full}} - k^2)}}{4 M_k k}
+  = O_{\gamma,b,\upsilon,\alpha,\beta}(1)
+\]
+uniformly for all $1 \le \ell \le k$, and using $M_k \sigma_{\mathrm{full}} = k^2 + O_{\gamma,b,\beta'}(k^{3/2})$ so that $M_k \sigma_{\mathrm{full}} - (k - \ell)k = d k^2 + O_{\gamma,b,\beta'}(k^{3/2})$,
+\begin{align*}
+  C_k
+  &= \frac{d(1 - d)\sigma_{\mathrm{full}}(M_k \sigma_{\mathrm{full}} - k^2)}{M_k}
+     + \frac{(1 - d)\alpha'\bigl(d k^2 + O_{\gamma,b,\beta'}(k^{3/2})\bigr)}{M_k k}
+     + O_{\gamma,b,\upsilon,\alpha,\beta}(k^{-1/2}) \\
+  &= \frac{d(1 - d)}{\gamma^2}\left(\frac{\beta'}{\gamma} + \alpha'\gamma - c\right) k^{1/2}
+     + O_{\gamma,b,\upsilon,\alpha,\beta}(1).
+\end{align*}
+Since $c \ge b$ and $\alpha'\gamma + \beta'/\gamma = 2\sqrt{\alpha\beta}$ by~\eqref{eq:tau-opt-ud}, we have
+\[
+  C_k \le \frac{d(1 - d)}{\gamma^2}\,\max\{0,\, 2\sqrt{\alpha\beta} - b\}\, k^{1/2}
+          + C_{\gamma,b,\upsilon,\alpha,\beta}
+\]
+for a constant $C_{\gamma,b,\upsilon,\alpha,\beta} > 0$ independent of $\ell$. Completing the square $(\Delta - B_k)^2 \le C_k + B_k^2$ and using $\sqrt{X + Y} \le \sqrt{X} + \sqrt{Y}$ for $X, Y \ge 0$ yields
+\[
+  \Delta
+  \le \abs{B_k} + \sqrt{\max\{0,\, C_k + B_k^2\}}
+  \le \frac{\sqrt{d(1 - d)}}{\gamma}\sqrt{\max\{0,\, 2\sqrt{\alpha\beta} - b\}}\; k^{1/4}
+      + O_{\gamma,b,\upsilon,\alpha,\beta}(1).
+\]
+Multiplying by $k^{3/2}$ establishes~\eqref{eq:one-sided-target} uniformly for all $1 \le \ell \le k$, completing the proof of Theorem~\ref{thm:ud-sharp}.
+\end{proof}
+
+\subsection{Table Excision and Proof of Theorem~\ref{thm:gap-sharp}}
+
+We next prove Theorem~\ref{thm:gap-sharp} by excising the empty gap interior directly from the flat plateau of a single table, avoiding any split of $f$ and dropping the strong WT-triple requirement.
+
+\begin{proof}[Proof of Theorem~\ref{thm:gap-sharp}]
+Translate $\cA$ so that $a_1 = 0 < a_2 < \dots < a_k$, with $\diam(\cA) = a_k \le (k^2 - b k^{3/2})/\gamma$. Let $(\upsilon, \alpha, \beta)$ be an arbitrary WT-triple, and set $\tau \coloneqq \gamma\sqrt{(\alpha + \upsilon)/\beta} > 0$, so that $(\upsilon', \alpha', \beta') = (\upsilon/\tau, \alpha/\tau, \beta\tau)$ is a WT-triple satisfying
+\begin{equation}\label{eq:tau-opt-gap}
+  (\alpha' + \upsilon')\gamma + \frac{\beta'}{\gamma}
+  = \frac{(\alpha + \upsilon)\gamma}{\tau} + \frac{\beta\tau}{\gamma}
+  = 2\sqrt{\beta(\alpha + \upsilon)}
+  \qquad \text{and} \qquad
+  \upsilon'\gamma = \upsilon\sqrt{\frac{\beta}{\alpha + \upsilon}}.
+\end{equation}
+First, we verify that $\sigma \coloneqq (a_k + 1)k^{-3/2}$ satisfies $\sigma \ge 2\upsilon'$ under hypothesis~\eqref{eq:gap-k0}. Since $k \ge \gamma + 1 > \gamma$, the Caicedo--Martos--Trujillo bound~\cite[Theorem~2.6]{CarterOBryantTao2026} gives $a_k > (k^2 - 2 k^{3/2})/\gamma$. Combined with $k \ge 4(1 + \upsilon'\gamma)^2$, i.e., $k^{1/2} \ge 2 + 2\upsilon'\gamma$, we have
+\[
+  \sigma = \frac{a_k + 1}{k^{3/2}} > \frac{k^{1/2} - 2}{\gamma} \ge 2\upsilon'.
+\]
+Hence by plateau stretching~\eqref{eq:plateau-stretch}, there exists a witness $(\sigma; w, t)$ of $(\upsilon', \alpha', \beta')$ satisfying $t(x) = 1$ deterministically on $(0, \sigma - \upsilon')$ and $\EV{\norm{t}_2^2} \le \sigma + \alpha'$.
+
+Let $g \coloneqq \max_{1 \le i < k}(a_{i+1} - a_i) = a_{\ell+1} - a_\ell \ge 1$ for some $1 \le \ell < k$. We consider two cases according to whether $g - 1$ exceeds $\upsilon' k^{3/2}$.
+
+\medskip
+\noindent\textbf{Case 1: $g - 1 > \upsilon' k^{3/2}$.} Define the non-empty open interval
+\[
+  I_{\mathrm{gap}} \coloneqq \left(\frac{a_\ell + 1}{k^{3/2}},\; \frac{a_{\ell+1}}{k^{3/2}} - \upsilon'\right)
+  = \left(\frac{a_\ell + 1}{k^{3/2}},\; \frac{a_\ell + g}{k^{3/2}} - \upsilon'\right),
+\]
+of length $\abs{I_{\mathrm{gap}}} = \frac{g - 1}{k^{3/2}} - \upsilon' > 0$. Since $a_\ell \ge 0$ and $a_{\ell+1} \le a_k < a_k + 1 = \sigma k^{3/2}$, we have $0 < \frac{a_\ell + 1}{k^{3/2}}$ and $\frac{a_{\ell+1}}{k^{3/2}} - \upsilon' < \sigma - \upsilon'$, so $I_{\mathrm{gap}} \subset (0, \sigma - \upsilon')$. Because $t(x) = 1$ deterministically on $(0, \sigma - \upsilon')$, the \emph{excised table}
+\[
+  T(x) \coloneqq t(x) - \ind_{I_{\mathrm{gap}}}(x)
+\]
+vanishes on $I_{\mathrm{gap}}$ and agrees with $t(x)$ on $\RR \setminus I_{\mathrm{gap}}$, so that
+\begin{equation}\label{eq:excised-norm}
+  \EV{\norm{T}_2^2}
+  = \EV{\norm{t}_2^2} - \abs{I_{\mathrm{gap}}}
+  \le \sigma + \alpha' - \left(\frac{g - 1}{k^{3/2}} - \upsilon'\right)
+  = \frac{a_k + 2 - g}{k^{3/2}} + \alpha' + \upsilon'.
+\end{equation}
+Next, check $(w \ast T)(y) = \int_0^{\upsilon'} w(u)\, T(y - u)\,du$ for every point $y \in \supp(f) = \bigcup_{i=1}^k \bigl[\frac{a_i}{k^{3/2}}, \frac{a_i+1}{k^{3/2}}\bigr)$:
+\begin{itemize}[noitemsep]
+  \item if $i \le \ell$, then $y < \frac{a_\ell + 1}{k^{3/2}}$, so for every $u \in [0, \upsilon']$ we have $y - u \le y < \frac{a_\ell + 1}{k^{3/2}}$, meaning $y - u \notin I_{\mathrm{gap}}$;
+  \item if $i \ge \ell + 1$, then $y \ge \frac{a_{\ell+1}}{k^{3/2}}$, so for every $u \in [0, \upsilon']$ we have $y - u \ge \frac{a_{\ell+1}}{k^{3/2}} - \upsilon'$, meaning again $y - u \notin I_{\mathrm{gap}}$.
+\end{itemize}
+Thus $T(y - u) = t(y - u)$ for all $y \in \supp(f)$ and all $u \in [0, \upsilon']$, regardless of the signs of $w$ and $t$. Note that every positive-probability atom satisfies $w_i \in L^2([0,\upsilon']) \subset L^1$ and $T_i \in L^2([-\upsilon',\sigma]) \subset L^1$ by Conditions~(iii)--(iv) while $f \in L^\infty_c(\RR)$, so Fubini's theorem applies to $\langle f \ast \tilde{w}_i, T_i \rangle = \langle f, w_i \ast T_i \rangle$ unconditionally. Taking expectations and using $f \ge 0$, $\supp(f) \subset (0, \sigma)$ almost everywhere, and Condition~(vi) ($\EV{(w \ast t)(y)} \ge 1$ on $(0, \sigma)$) gives
+\[
+  \EV{\langle f \ast \tilde{w}, T \rangle}
+  = \EV{\langle f, w \ast T \rangle}
+  = \EV{\langle f, w \ast t \rangle}
+  \ge \int_{\RR} f(y)\,dy = k.
+\]
+Applying Cauchy--Schwarz--Bunyakovsky together with~\eqref{eq:f-w-upper} and~\eqref{eq:excised-norm} yields
+\begin{equation}\label{eq:gap-case1-csb}
+  k^2 \le \bigl(\gamma k^{3/2} + \beta' k\bigr)\left(\frac{a_k + 2 - g}{k^{3/2}} + \alpha' + \upsilon'\right).
+\end{equation}
+
+\medskip
+\noindent\textbf{Case 2: $g - 1 \le \upsilon' k^{3/2}$.} Testing $f \ast \tilde{w}$ against the unexcised table $t$ by the exact same Cauchy--Schwarz--Bunyakovsky step gives
+\begin{equation}\label{eq:gap-case2-csb}
+  k^2 \le \bigl(\gamma k^{3/2} + \beta' k\bigr)\left(\frac{a_k + 1}{k^{3/2}} + \alpha'\right).
+\end{equation}
+
+\medskip
+\noindent\textbf{Unified algebraic deduction.} Observe the strict algebraic inequality
+\[
+  \bigl(\gamma k^{3/2} + \beta' k\bigr)\bigl(\gamma k^2 - \beta' k^{3/2}\bigr)
+  = \gamma^2 k^{7/2} - (\beta')^2 k^{5/2}
+  < \gamma^2 k^{7/2},
+\]
+or equivalently $\frac{k^2}{\gamma k^{3/2} + \beta' k} > \frac{k^{1/2}}{\gamma} - \frac{\beta'}{\gamma^2}$ (formalized without irrational square roots via $(k^{3/2})^2 = k^3$ in \texttt{denominator\_\allowbreak reciprocal\_\allowbreak strict\_\allowbreak lower}).
+\begin{itemize}[noitemsep]
+  \item In Case~1, dividing~\eqref{eq:gap-case1-csb} by $\gamma k^{3/2} + \beta' k > 0$ and substituting $\frac{a_k}{k^{3/2}} \le \frac{k^{1/2} - b}{\gamma}$ gives
+  \[
+    \frac{k^{1/2}}{\gamma} - \frac{\beta'}{\gamma^2}
+    < \frac{k^{1/2} - b}{\gamma} + \frac{2 - g}{k^{3/2}} + \alpha' + \upsilon',
+  \]
+  which rearranges immediately to $g - 2 < \bigl((\alpha' + \upsilon')\gamma + \beta'/\gamma - b\bigr)\frac{k^{3/2}}{\gamma}$.
+  \item In Case~2, dividing~\eqref{eq:gap-case2-csb} by $\gamma k^{3/2} + \beta' k > 0$ gives
+  \[
+    \frac{k^{1/2}}{\gamma} - \frac{\beta'}{\gamma^2}
+    < \frac{k^{1/2} - b}{\gamma} + \frac{1}{k^{3/2}} + \alpha',
+  \]
+  hence $0 < \bigl(\alpha'\gamma + \beta'/\gamma - b\bigr)\frac{k^{3/2}}{\gamma} + 1$. Adding this strict positivity to $g - 1 \le \upsilon' k^{3/2} = (\upsilon'\gamma)\frac{k^{3/2}}{\gamma}$ yields
+  \[
+    g - 1 < \left((\alpha' + \upsilon')\gamma + \frac{\beta'}{\gamma} - b\right)\frac{k^{3/2}}{\gamma} + 1.
+  \]
+\end{itemize}
+In both cases (formalized jointly as \texttt{excised\_\allowbreak table\_\allowbreak gap\_\allowbreak bound}), substituting~\eqref{eq:tau-opt-gap} gives $g < \bigl(2\sqrt{\beta(\alpha + \upsilon)} - b\bigr)\frac{k^{3/2}}{\gamma} + 2$, proving Theorem~\ref{thm:gap-sharp}.
+\end{proof}
+
+\section{Asymmetric Step-Function NNLS Duality and Dyadic Strong WT-Triples}\label{sec:nnls-dyadic}
+
+To optimize strong WT-triples $(\upsilon, \alpha, \beta)$ at canonical plateau length $\sigma = 2\upsilon$, divide $[0, \upsilon]$ into $N$ subintervals $I_m = [m\delta, (m+1)\delta)$ of width $\delta = \upsilon / N$ ($m = 0, \dots, N-1$) and divide $[-\upsilon, 2\upsilon]$ into $3N$ subintervals $J_r = [(r - N)\delta, (r - N + 1)\delta)$ ($r = 0, \dots, 3N-1$). Let $p = (p_0, \dots, p_{K-1})$ be a probability vector on $K$ atoms, let each window atom be a nonnegative step function with reversed bin integrals $g_{i,m} = \int_{I_{N-1-m}} w_i(u)\,du \ge 0$ ($\sum_{m=0}^{N-1} g_{i,m} = 1$, so that $w_i(u) = g_{i, N-1-m}/\delta$ on $I_m$), and let each table atom take constant value $h_{i,r} \ge 0$ on $J_r$, with $h_{i,r} = 1$ fixed on the interior plateau $r \in \{N, \dots, 2N-1\}$.
+
+Because $w_i$ and $t_i$ are step functions on the uniform mesh $\delta\ZZ$, their convolution $(w_i \ast t_i)(x)$ is continuous and affine on each grid subinterval $[q\delta, (q+1)\delta]$ for $q = 0, \dots, 2N - 1$ (formalized via \texttt{affine\_\allowbreak min\_\allowbreak at\_\allowbreak endpoints}). Consequently, Condition~(vi) ($\EV{(w \ast t)(x)} \ge 1$ for all $x \in (0, 2\upsilon)$) is equivalent to the $2N + 1$ linear knot inequalities
+\begin{equation}\label{eq:knot-linear}
+  \sum_{i=0}^{K-1} p_i \sum_{m=0}^{N-1} g_{i,m}\, h_{i, q + m} \ge 1,
+  \qquad q = 0, 1, \dots, 2N.
+\end{equation}
+Notice that for $q = N$, every index $q + m = N + m$ lies in the fixed plateau $\{N, \dots, 2N-1\}$ where $h_{i,N+m} = 1$, so~\eqref{eq:knot-linear} at $q = N$ holds with equality ($\sum_i p_i \sum_m g_{i,m} = 1$). The remaining $2N$ active constraints ($q \in \{0, \dots, N-1\} \cup \{N+1, \dots, 2N\}$) depend linearly on the $2KN$ free boundary variables $h_{\mathrm{free}} = (h_{i,r})_{0 \le i < K,\; r \in \{0,\dots,N-1\} \cup \{2N,\dots,3N-1\}} \in \RR_{\ge 0}^{2KN}$, and can be written as
+\[
+  B(p, g)\, h_{\mathrm{free}} + f(p, g) \ge \ind_{2N},
+\]
+where $f_q(p, g)$ sums the plateau terms $q + m \in \{N, \dots, 2N-1\}$. Minimizing $\alpha = \EV{\norm{t}_2^2} - 2\upsilon = \delta \sum_{i=0}^{K-1} p_i \sum_{r \notin [N,2N)} h_{i,r}^2 - \upsilon$ for fixed $(p, g)$ (with $p_i > 0$) is the convex quadratic program
+\begin{equation}\label{eq:primal-qp}
+  \min_{h_{\mathrm{free}} \in \RR_{\ge 0}^{2KN}} \sum_{i=0}^{K-1} p_i \norm{h_{\mathrm{free},i}}_2^2
+  \qquad \text{subject to} \quad
+  B(p, g)\, h_{\mathrm{free}} \ge \ind_{2N} - f(p, g).
+\end{equation}
+
+In~\cite[Section~3.3]{HouZhao2026}, Hou and Zhao showed that their symmetric single-boundary (sign-unconstrained) kernel--boundary quadratic dual reduces via $c = B\ind$ to a nonnegative least-squares problem, while~\cite{CarterOBryantTao2026} solved the two-sided nonnegative WT-triple program~\eqref{eq:primal-qp} via conic interior-point solvers and high-precision \texttt{SDPA-GMP} refinement. The following theorem extends the NNLS reduction to \emph{arbitrary asymmetric two-sided} strong WT-triple ensembles $(p, g)$ (showing that primal nonnegativity $h_{\mathrm{free}} \ge 0$ is automatically inactive) and derives the exact closed-form envelope gradient with respect to $g$.
+
+\begin{theorem}[Asymmetric two-sided NNLS duality and envelope gradient]\label{thm:nnls-duality}
+Let $p \in \RR_{>0}^K$ with $\sum_{i=0}^{K-1} p_i = 1$, and let $g \in \RR_{\ge 0}^{K \times N}$ satisfy $\sum_{m=0}^{N-1} g_{i,m} = 1$ for every $0 \le i < K$. Let $D_p \coloneqq \operatorname{diag}(p_i)_{i,r}$ on $\RR^{2KN}$, $u_{\ind} \coloneqq D_p^{1/2} \ind_{2KN}$, and $\widetilde{B} \coloneqq B(p, g) D_p^{-1/2} \in \RR_{\ge 0}^{2N \times 2KN}$. Then:
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item \emph{Constant-one identity}: $B(p, g)\,\ind_{2KN} + f(p, g) = \ind_{2N}$, or equivalently $c \coloneqq \ind_{2N} - f(p, g) = \widetilde{B} u_{\ind} \ge 0$.
+  \item \emph{Exact NNLS reduction}: Strong duality holds for~\eqref{eq:primal-qp}. If $y^\star \in \RR_{\ge 0}^{2N}$ (indexed by $q \in \{0,\dots,N-1\} \cup \{N+1,\dots,2N\}$) solves the nonnegative least-squares problem
+  \begin{equation}\label{eq:nnls}
+    \min_{y \in \RR_{\ge 0}^{2N}} \norm{u_{\ind} - \frac{1}{2}\widetilde{B}^\top y}_2^2,
+  \end{equation}
+  then because $B(p, g)$ and $D_p$ have nonnegative entries, $\widetilde{B}^\top y^\star \ge 0$ componentwise, the unique primal optimum of~\eqref{eq:primal-qp} is
+  \[
+    h_{\mathrm{free}}^\star = \frac{1}{2} D_p^{-1} B(p, g)^\top y^\star \in \RR_{\ge 0}^{2KN},
+  \]
+  and the optimal table excess is
+  \[
+    \alpha^\star(p, g)
+    = \upsilon - \delta \norm{u_{\ind} - \frac{1}{2}\widetilde{B}^\top y^\star}_2^2.
+  \]
+  \item \emph{Envelope derivative}: At any $(p, g)$ satisfying $\sum_{i=0}^{K-1} p_i g_{i,0} > 0$ and $\sum_{i=0}^{K-1} p_i g_{i,N-1} > 0$ for which the dual minimizer $y^\star$ of~\eqref{eq:nnls} is unique, the optimal value $\alpha^\star(p, g)$ of~\eqref{eq:primal-qp} is differentiable with respect to $g$ and
+  \[
+    \frac{\partial \alpha^\star}{\partial g_{i,m}}
+    = -\delta\, p_i \left(
+        \sum_{q=0}^{N-1-m} y_q^\star h_{i, q+m}^\star
+        + \sum_{q=N-m}^{N-1} y_q^\star
+        + \sum_{q=N+1}^{2N-1-m} y_q^\star
+        + \sum_{q=2N-m}^{2N} y_q^\star h_{i, q+m}^\star
+      \right).
+  \]
+\end{enumerate}
+\end{theorem}
+
+\begin{proof}
+Setting $h_{i,r} = 1$ for all $0 \le r < 3N$ makes the left-hand side of~\eqref{eq:knot-linear} equal to $\sum_{i=0}^{K-1} p_i \sum_{m=0}^{N-1} g_{i,m} = 1$ for every $q = 0, \dots, 2N$, proving (i). Substituting $u = D_p^{1/2} h_{\mathrm{free}} \in \RR_{\ge 0}^{2KN}$ rewrites~\eqref{eq:primal-qp} as $\min_{u \ge 0}\{\norm{u}_2^2 : \widetilde{B} u \ge c\}$. Dropping any zero rows of $\widetilde{B}$ (for which $c_q = (\widetilde{B} u_{\ind})_q = 0$, so the row holds trivially for $u \ge 0$ and does not affect $\widetilde{B}^\top y$), the point $u = 2 u_{\ind} > 0$ satisfies $(\widetilde{B} u)_q = 2 c_q > c_q$ on every remaining nonzero row, so Slater's condition and strong duality hold unconditionally. Introducing dual multipliers $y \in \RR_{\ge 0}^{2N}$ for $\widetilde{B} u \ge c$, the Lagrangian is
+\[
+  \mathcal{L}(u, y) = \norm{u}_2^2 + y^\top (c - \widetilde{B} u).
+\]
+For any $y \in \RR_{\ge 0}^{2N}$, because $\widetilde{B}$ has exclusively nonnegative entries, the unconstrained minimizer $u(y) = \frac{1}{2}\widetilde{B}^\top y$ automatically lies in $\RR_{\ge 0}^{2KN}$, so the nonnegativity multiplier on $u \ge 0$ vanishes identically. Substituting $u(y) = \frac{1}{2}\widetilde{B}^\top y$ and $c = \widetilde{B} u_{\ind}$ into $\mathcal{L}(u(y), y)$ gives
+\[
+  \inf_{u \ge 0} \mathcal{L}(u, y)
+  = y^\top \widetilde{B} u_{\ind} - \frac{1}{4}\norm{\widetilde{B}^\top y}_2^2
+  = \norm{u_{\ind}}_2^2 - \norm{u_{\ind} - \frac{1}{2}\widetilde{B}^\top y}_2^2.
+\]
+Noting that $\norm{u_{\ind}}_2^2 = 2N \sum_{i=0}^{K-1} p_i = 2N$ and $\delta(2N) - \upsilon = 2\upsilon - \upsilon = \upsilon$, maximizing the dual over $y \in \RR_{\ge 0}^{2N}$ is identical to minimizing~\eqref{eq:nnls}, establishing (ii). For~(iii), $\sum_i p_i g_{i,0} > 0$ and $\sum_i p_i g_{i,N-1} > 0$ ensure every row of $B(p, g)$ is nonzero (so the dual optimal set is nonempty and compact); when $y^\star$ is unique, the saddle-point envelope theorem applied directly to the primal Lagrangian $\delta\bigl(\sum_{i=0}^{K-1} p_i \norm{h_{\mathrm{free},i}}_2^2 + y^\top(\ind_{2N} - f(p, g) - B(p, g) h_{\mathrm{free}})\bigr) - \upsilon$ at $(h_{\mathrm{free}}^\star, y^\star)$ yields the stated partial derivative, since $q + m < N$ and $q + m \ge 2N$ multiply $h_{i,q+m}^\star$ in $B(p, g) h_{\mathrm{free}}^\star$ whereas $N \le q + m < 2N$ multiply $1$ in $f(p, g)$.
+\end{proof}
+
+\subsection{Dyadic Rationalization and Proof of Theorem~\ref{thm:dyadic-sidon}}
+
+Using Theorem~\ref{thm:nnls-duality}, evaluating $\alpha^\star(p, g)$ and its exact gradient reduces to a single Lawson--Hanson NNLS solve, enabling rapid L-BFGS / projected-gradient optimization of $2\sqrt{\alpha^\star(p,g)\,\beta(p,g)}$ (with a barrier penalty on $k_0 = 4(1 + \upsilon\sqrt{\beta/\alpha})^2$ when targeting $k_0 < 30$). Given a converged floating-point solution $(p, g)$, we convert it into a zero-float 64-bit dyadic witness at denominator $D = 2^{20} = 1{,}048{,}576$ as follows:
+\begin{enumerate}[label=(\arabic*),noitemsep]
+  \item Round $p_i$ to nonnegative integers $p_{\mathrm{num},i}$ with $\sum_{i=0}^{K-1} p_{\mathrm{num},i} = D$, and round each row $g_{i,\cdot}$ to nonnegative integers $W_{i,m}$ with $\sum_{m=0}^{N-1} W_{i,m} = D$.
+  \item Solve~\eqref{eq:nnls} at the dyadically rounded $(p_{\mathrm{num}}/D, W/D)$, ceiling-round the resulting boundary table values $H_{i,r} = \lceil D h_{i,r}^\star \rceil$ for $r \in \{0,\dots,N-1\} \cup \{2N,\dots,3N-1\}$ (setting $H_{i,r} = D$ on the interior plateau $N \le r < 2N$), and increment the boundary bins by at most $\eta_{\mathrm{int}} = 1$ unit of $1/D$ if any knot sum $\sum_i p_{\mathrm{num},i} \sum_m W_{i,m} H_{i,q+m}$ falls short of $D^3 = 2^{60}$.
+\end{enumerate}
+Because $D^3 = 2^{60} < 2^{63}$, every knot product $p_{\mathrm{num},i} W_{i,m} H_{i,q+m}$ fits inside standard 64-bit integer arithmetic (in contrast to the multi-hundred-digit \texttt{SDPA-GMP} rationals of~\cite[Appendix~A]{CarterOBryantTao2026}) while incurring a rounding loss of less than $2 \times 10^{-6}$ in $2\sqrt{\alpha\beta}$. Table~\ref{tab:wt-triples} compares the resulting certified strong WT-triples against all prior WT-triples and vector-smoothing bounds.
+
+\begin{table}[htbp]
+\centering
+\caption{Comparison of strong WT-triples and Sidon density constants. All rows for the present work are certified in pure-kernel \textsf{Lean~4} at dyadic denominator $D = 2^{20} = 1{,}048{,}576$.}
+\label{tab:wt-triples}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Source / Witness & $\upsilon$ & $(N, K)$ & $\alpha$ & $\beta$ & $2\sqrt{\alpha\beta}$ & Threshold $k_0$ \\
+\midrule
+Erd\H{o}s--Tur\'an~\cite{ErdosTuran1941} & $1$ & $(1, 1)$ & $1$ & $1$ & $2.0000000$ & $16.00$ \\
+Hou--Zhao~\cite{HouZhao2026} (vector QP) & --- & --- & --- & --- & $1.8869852$ & asymptotic \\
+Carter--O'Bryant--Tao~\cite{CarterOBryantTao2026} & $3$ & $(32, 5)$ & $1.6305627$ & $0.5476096$ & $1.8898801$ & $29.999$ \\
+Carter--O'Bryant--Tao~\cite{CarterOBryantTao2026} & $10$ & $(200, 6)$ & $0.9448140$ & $0.9412590$ & $1.8860677$ & $482.4$ \\
+\midrule
+\textbf{This work} (\texttt{WTExplicitK30}) & $3$ & $(96, 6)$ & $1.6690310$ & $0.5348980$ & $\mathbf{1.8897209}$ & $\mathbf{29.124 < 30}$ \\
+\textbf{This work} (\texttt{WTAsymptotic}) & $10$ & $(300, 6)$ & $0.9534687$ & $0.9324283$ & $\mathbf{1.8857796}$ & $\mathbf{474.29 < 475}$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Proof of Theorem~\ref{thm:dyadic-sidon}]
+In the \textsf{Lean~4} modules \texttt{WTExplicitK30} and \texttt{WTAsymptotic} (and independently in \texttt{verify\_\allowbreak all\_\allowbreak certificates.py}), exact integer evaluation of \texttt{checkDyadicStrongWT} certifies for both witnesses $(p_{\mathrm{num}}, W, H)$ at $D = 1{,}048{,}576$ that:
+\begin{enumerate}[label=(\arabic*),noitemsep]
+  \item $p_{\mathrm{num},i} \ge 0$, $W_{i,m} \ge 0$, and $H_{i,r} \ge 0$ (hence $w \ge 0$ and $t \ge 0$, so both triples are strong and satisfy $\EV{w \ast \tilde{w}} \ge 0$), with $\sum_{i=0}^5 p_{\mathrm{num},i} = D$, $\sum_{m=0}^{N-1} W_{i,m} = D$, and $H_{i,r} = D$ for all $N \le r < 2N$;
+  \item the second moments equal
+  \begin{align*}
+    \EV{\norm{w}_2^2} &= \frac{N}{\upsilon D^3} \sum_{i=0}^5 p_{\mathrm{num},i} \sum_{m=0}^{N-1} W_{i,m}^2 = \frac{\beta_{\mathrm{num}}}{\beta_{\mathrm{den}}}, \\
+    \EV{\norm{t}_2^2} - 2\upsilon &= \frac{\upsilon}{N D^3} \sum_{i=0}^5 p_{\mathrm{num},i} \sum_{r=0}^{3N-1} H_{i,r}^2 - 2\upsilon = \frac{\alpha_{\mathrm{num}}}{\alpha_{\mathrm{den}}},
+  \end{align*}
+  matching the exact integer numerators and denominators stated in Theorem~\ref{thm:dyadic-sidon}(i) for $\upsilon = 3$ and Theorem~\ref{thm:dyadic-sidon}(ii) for $\upsilon = 10$;
+  \item $\sum_{i=0}^5 p_{\mathrm{num},i} \sum_{m=0}^{N-1} W_{i,m} H_{i,q+m} \ge D^3$ at every grid knot $q = 0, 1, \dots, 2N$, which by piecewise-linear affinity between grid knots (\texttt{affine\_\allowbreak min\_\allowbreak at\_\allowbreak endpoints}) implies $\EV{(w \ast t)(x)} \ge 1$ for all $x \in [0, 2\upsilon]$;
+  \item the division-free integer bounds $4 \alpha_{\mathrm{num}} \beta_{\mathrm{num}} \cdot 10^6 \cdot 10^6 < 1889721^2 \alpha_{\mathrm{den}} \beta_{\mathrm{den}}$ and $36 \beta_{\mathrm{num}} \alpha_{\mathrm{den}} \cdot 10^6 < 3477^2 \alpha_{\mathrm{num}} \beta_{\mathrm{den}}$ (where $(3477 + 2000)^2 = 5477^2 \le 30 \cdot 10^6$) hold for $\upsilon = 3$, and $4 \alpha_{\mathrm{num}} \beta_{\mathrm{num}} \cdot 50000^2 < 94289^2 \alpha_{\mathrm{den}} \beta_{\mathrm{den}}$ and $400 \beta_{\mathrm{num}} \alpha_{\mathrm{den}} \cdot 10^6 < 19794^2 \alpha_{\mathrm{num}} \beta_{\mathrm{den}}$ (where $(19794 + 2000)^2 = 21794^2 \le 475 \cdot 10^6$) hold for $\upsilon = 10$.
+\end{enumerate}
+This proves (i) and (ii). For (a), substituting witness (i) ($\sqrt{\alpha\beta} < c_1 \coloneqq \frac{1889721}{2000000} = 0.9448605$) into~\cite[Theorem~2.3, eq.~(1)]{CarterOBryantTao2026} with $\gamma = 1$ gives, for every $k \ge 30$,
+\begin{equation}\label{eq:explicit-k30}
+  \diam(\cA)
+  \ge k^2 \left(\frac{1}{1 + (k - 1)k^{-3/2} c_1} - \frac{c_1}{\sqrt{k}}\right) - 1
+  \ge k^2 \left(\frac{1}{1 + c_1/\sqrt{k}} - \frac{c_1}{\sqrt{k}}\right) - 1.
+\end{equation}
+Since $k^2\bigl(\frac{1}{1 + c_1/\sqrt{k}} - \frac{c_1}{\sqrt{k}}\bigr) - 1 = k^2 - 2 c_1 k^{3/2} + \frac{c_1^2 k}{1 + c_1/\sqrt{k}} - 1$ and $\frac{c_1^2 k}{1 + c_1/\sqrt{k}} \ge \frac{30 c_1^2}{1 + c_1/\sqrt{30}} > 22.8 > 1$ for all $k \ge 30$, the strict inequality $\diam(\cA) > k^2 - 1.889721\, k^{3/2}$ follows for all $k \ge 30$. For $2 \le k \le 29$, unlike~\cite[Corollary~1.1]{CarterOBryantTao2026} (which appealed to the \texttt{distributed.net} computation of $G(28) = 585$), we invoke only our pure-kernel \textsf{Lean~4} baseline dual theorems \texttt{base\_lower\_2} through \texttt{base\_lower\_29} ($G(2) \ge 1, \dots, G(28) \ge 542, G(29) \ge 585$): direct rational evaluation confirms that every $2 \le k \le 29$ exceeds the rightmost expression in~\eqref{eq:explicit-k30} by at least $2.27$ (and the middle expression by at least $1.67$), and exceeds $k^2 - 1.889721\, k^{3/2}$ strictly (including $k = 1$, where $0 > 1 - 1.889721$). Inverting the middle expression in~\eqref{eq:explicit-k30} for $N \ge \diam(\cA) + 1$ shows that $k - \sqrt{N} - 0.9448605\, N^{1/4}$ is strictly decreasing in $k$ for $k \ge 30$ from its $k = 30$ value $0.470969\dots < 0.471$ toward $c_1^2/2 = 0.446380\dots$, while for $1 \le k \le 29$ the \textsf{Lean~4} lower bounds $N \ge \mathrm{LB}(k) + 1$ give $k - \sqrt{N} - 0.9448605\, N^{1/4} \le 0.1510 < 0.471$ (attained at $k = 26$, $N = 461$, where the value is $0.150916\dots$).
+
+For~(b), let $c_2 \coloneqq \frac{94289}{100000} = 0.94289 > \sqrt{\alpha\beta}$ from witness~(ii), and let $\cA$ be a $k$-element $\gamma$-Golomb ruler with $k \ge 475$. If $k \le \gamma$, distinctness of the $k$ integers in $\cA$ gives $\diam(\cA) \ge k - 1 > k - 2 c_2 \sqrt{k} \ge (k^2 - 2 c_2 k^{3/2})/\gamma$ since $2 c_2 \sqrt{475} > 41.1 > 1$. If $k \ge \gamma + 1$, then~\cite[Theorem~2.3, eq.~(1)]{CarterOBryantTao2026} gives
+\[
+  \diam(\cA) - \frac{k^2 - 2 c_2 k^{3/2}}{\gamma}
+  \ge \frac{c_2 \sqrt{k}\bigl(\gamma + c_2(k - \gamma)/\sqrt{k}\bigr)}{\gamma\bigl(1 + (k - \gamma)k^{-3/2} c_2\bigr)} - 1
+  \ge \frac{c_2 \sqrt{k}}{1 + c_2/\sqrt{k}} - 1
+  > 19.5 > 0
+\]
+for all $k \ge 475$ and $\gamma \ge 1$. For $\gamma = 1$, inverting~\cite[Theorem~2.3, eq.~(1)]{CarterOBryantTao2026} at $k \ge 475$ gives $k - \sqrt{N} - c_2 N^{1/4} \le 0.447894\dots < 0.448$ (attained at $k = 475$ and decreasing toward $c_2^2/2 = 0.4445208\dots$; using the exact $\sqrt{\alpha\beta} < 0.94288982$ gives $k \le N^{1/2} + 0.94288982\, N^{1/4} + 0.44453$ for all sufficiently large $N$). Finally, Part~(c) follows immediately by substituting witness~(ii) into Theorem~\ref{thm:ud-sharp}.
+\end{proof}
+
+\section{Shifted-Rank Small-Difference Polymatroid Hierarchy for Finite Golomb Rulers}\label{sec:shifted-polymatroid}
+
+We now turn to finite $n$-mark Golomb rulers $\cA = \{a_0 < a_1 < \dots < a_{n-1}\} \subset \ZZ$ ($n \ge 2$). Expressing $\cA$ in terms of its $m \coloneqq n - 1$ positive integer adjacent gaps $g_r \coloneqq a_{r+1} - a_r \ge 1$ ($0 \le r < m$), the ruler length is $\sum_{r=0}^{m-1} g_r$ and the $\binom{n}{2}$ pairwise differences are the contiguous sub-sums
+\[
+  x_{i,j}(g) \coloneqq a_j - a_i = \sum_{r=i}^{j-1} g_r,
+  \qquad (i, j) \in \cP_n \coloneqq \{(i, j) \in \ZZ^2 : 0 \le i < j < n\}.
+\]
+Because $\cA$ is a Golomb ruler, the map $(i, j) \mapsto x_{i,j}(g)$ is injective from $\cP_n$ into $\NN_{\ge 1}$. Hence for every subset $P \subseteq \cP_n$, the $\abs{P}$ positive integers $\{x_{i,j}(g) : (i, j) \in P\}$ are pairwise distinct, yielding the \emph{unshifted order-statistic polymatroid linear program}
+\begin{equation}\label{eq:unshifted-lp}
+  L_{\mathrm{poly}}(n)
+  \coloneqq \min_{g \in \RR_{\ge 1}^m}
+  \left\{ \sum_{r=0}^{m-1} g_r \;:\;
+          \sum_{(i,j) \in P} \sum_{r=i}^{j-1} g_r \ge \frac{\abs{P}(\abs{P} + 1)}{2}
+          \;\;\forall P \subseteq \cP_n \right\}.
+\end{equation}
+Note that the set function $\rho_0(P) \coloneqq \abs{P}(\abs{P}+1)/2$ is supermodular because $q \mapsto q(q+1)/2$ is convex, so separation over the $2^{\binom{n}{2}}$ constraints of~\eqref{eq:unshifted-lp} runs in $O(n^2 \log n)$ time by sorting the current fractional differences $x_{i,j}(g)$ in nondecreasing order and testing the $\binom{n}{2}$ prefix sets.
+
+\begin{proposition}[Exact ceiling of the unshifted polymatroid LP]\label{prop:unshifted-ceiling}
+For every $7 \le n \le 30$, the integer ceiling $\lceil L_{\mathrm{poly}}(n) \rceil$ equals the baseline \textsf{Lean~4} lower bound recorded in the second column of Table~\ref{tab:golomb-finite} (and $\lceil L_{\mathrm{poly}}(28) \rceil = 542$, $\lceil L_{\mathrm{poly}}(29) \rceil = 585$, $\lceil L_{\mathrm{poly}}(30) \rceil = 630$). Moreover, appending all valid contiguous subruler inequalities $\sum_{r=i}^{i+s-2} g_r \ge G(s)$ ($3 \le s < n$) to~\eqref{eq:unshifted-lp} does not increase $\lceil L_{\mathrm{poly}}(n) \rceil$ at the root for any $7 \le n \le 30$.
+\end{proposition}
+
+\begin{proof}
+For each $n$, the upper bound $\lceil L_{\mathrm{poly}}(n) \rceil \le \mathrm{LB}_{\mathrm{base}}(n)$ is witnessed explicitly by the converged primal optimal gap vector $g^\star \in \QQ_{\ge 1}^{n-1}$ of~\eqref{eq:unshifted-lp} (where every sorted prefix of $\{x_{i,j}(g^\star)\}$ satisfies $\sum_{t=1}^q x_{(t)}(g^\star) \ge q(q+1)/2$ and $\sum_r g_r^\star \le \mathrm{LB}_{\mathrm{base}}(n) - \varepsilon_n$ with $\varepsilon_n > 0$; for instance, $L_{\mathrm{poly}}(7) = 23.5$, $L_{\mathrm{poly}}(8) = 32$, $L_{\mathrm{poly}}(9) = 42.125$, $L_{\mathrm{poly}}(10) = 53.541\overline{6}$, $L_{\mathrm{poly}}(11) = 66.6$, up to $L_{\mathrm{poly}}(29) = 584.6755\dots$ and $L_{\mathrm{poly}}(30) = 629.7388\dots$), while the matching lower bound $\lceil L_{\mathrm{poly}}(n) \rceil \ge \mathrm{LB}_{\mathrm{base}}(n)$ is certified in pure-kernel \textsf{Lean~4} by the $1$-node root dual certificates \texttt{base\_lower\_7} through \texttt{base\_lower\_29} in \texttt{BaselineDuals.lean} (and~\cite{LeapsInBounds2026} for $n = 30$). At the root primal optimum $g^\star$, interior gaps are already large ($g_r^\star \approx 25$ near the center for $n = 30$), so every subruler inequality $\sum_{r=i}^{i+s-2} g_r^\star \ge G(s)$ holds without raising $\lceil L_{\mathrm{poly}}(n) \rceil$.
+\end{proof}
+
+\subsection{The Shifted-Rank Small-Difference Disjunction}
+
+Proposition~\ref{prop:unshifted-ceiling} explains why every unbranched polymatroid LP dual in~\cite{LeapsInBounds2026} stalls strictly below $G(n)$ for $n \ge 7$: the fractional LP optimum $g^\star$ places small values ($1, 2, 3, \dots$) on outer gaps while letting interior differences pack continuously into $\{1, 2, \dots, \binom{n}{2}\}$ without respecting integrality or collisions with fixed differences.
+
+To break this barrier with compact proof trees, we branch sequentially on the smallest undecided positive integer $d = 1, 2, 3, \dots$ rather than on individual mark coordinates. At tree depth $d \ge 1$, a node state is specified by:
+\begin{itemize}[noitemsep]
+  \item a partial gap assignment $F \subseteq \{0, \dots, m-1\}$ fixing $g_r = v_r \in \{1, \dots, d-1\}$ for each $r \in F$, while every unfixed gap $r \notin F$ satisfies the uniform lower bound $g_r \ge d$;
+  \item a finite set $D_{\mathrm{ex}} \subseteq \{1, \dots, d-1\}$ of excluded differences guaranteed not to occur anywhere in $\{x_{i,j}(g) : (i, j) \in \cP_n\}$.
+\end{itemize}
+Let $\cP_{\mathrm{fixed}}(F) \coloneqq \{(i, j) \in \cP_n : \{i, \dots, j-1\} \subseteq F\}$ be the set of completely fixed index pairs, with realized difference set $V_{\mathrm{fixed}}(F) \coloneqq \{\sum_{r=i}^{j-1} v_r : (i, j) \in \cP_{\mathrm{fixed}}(F)\}$, and let $\cP_{\mathrm{free}}(F) \coloneqq \cP_n \setminus \cP_{\mathrm{fixed}}(F)$ be the remaining free pairs. The following structural lemma justifies both the shifted-rank cuts and the completeness of single-gap branching at step $d$.
+
+\begin{lemma}[Shifted-rank cut validity and small-difference completeness]\label{lem:shifted-polymatroid}
+Suppose $g \in \NN_{\ge 1}^m$ is the gap vector of an $n$-mark Golomb ruler satisfying the node state $(d, F, D_{\mathrm{ex}})$.
+\begin{enumerate}[label=(\roman*),noitemsep]
+  \item \emph{Conflict pruning}: All pairs in $\cP_{\mathrm{fixed}}(F)$ have pairwise distinct sums $\sum_{r=i}^{j-1} v_r$, and $V_{\mathrm{fixed}}(F) \cap D_{\mathrm{ex}} = \emptyset$.
+  \item \emph{Shifted-rank polymatroid inequality}: Set $E \coloneqq D_{\mathrm{ex}} \cup V_{\mathrm{fixed}}(F)$. Then for every subset $P \subseteq \cP_{\mathrm{free}}(F)$,
+  \begin{equation}\label{eq:shifted-cut}
+    \sum_{(i,j) \in P} \sum_{r=i}^{j-1} g_r \ge \Phi_E(\abs{P}),
+  \end{equation}
+  where $\Phi_E(q)$ is the sum of the $q$ smallest positive integers in $\NN_{\ge 1} \setminus E$.
+  \item \emph{Exhaustive small-difference disjunction at $d$}: Any non-adjacent pair $(i, j)$ ($j - i \ge 2$) containing at least one unfixed gap $r \in \{i, \dots, j-1\} \setminus F$ satisfies $x_{i,j}(g) \ge d + 1 > d$. Consequently:
+  \begin{itemize}[noitemsep]
+    \item if $d \in V_{\mathrm{fixed}}(F)$ (realized by some fixed non-adjacent pair $(i_0, j_0)$ with $j_0 - i_0 \ge 2$), then no unfixed gap can equal $d$, so $(d + 1, F, D_{\mathrm{ex}})$ holds deterministically;
+    \item if $d \notin V_{\mathrm{fixed}}(F)$, then either $g_r = d$ for a unique unfixed index $r \notin F$ (updating $F \leftarrow F \cup \{r\}$ with $v_r = d$ and raising all remaining unfixed gaps to $\ge d + 1$, and restricting to $r \le m - 1 - r$ whenever $F$ is symmetric under $r \leftrightarrow m - 1 - r$), or else $d \notin \{x_{i,j}(g) : (i, j) \in \cP_n\}$ and every unfixed gap satisfies $g_r \ge d + 1$, so $(d + 1, F, D_{\mathrm{ex}} \cup \{d\})$ holds.
+  \end{itemize}
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Part~(i) is immediate from injectivity of $(i, j) \mapsto x_{i,j}(g)$ and the definition of $D_{\mathrm{ex}}$. For~(ii), if $(i, j) \in P \subseteq \cP_{\mathrm{free}}(F)$, then $x_{i,j}(g) \notin D_{\mathrm{ex}}$ by state validity, and $x_{i,j}(g) \notin V_{\mathrm{fixed}}(F)$ because every $v \in V_{\mathrm{fixed}}(F)$ equals $x_{i_0,j_0}(g)$ for some $(i_0, j_0) \in \cP_{\mathrm{fixed}}(F) \neq (i, j)$. Thus $\{x_{i,j}(g) : (i, j) \in P\}$ is a set of $\abs{P}$ distinct elements of $\NN_{\ge 1} \setminus E$, whose sum is at least the sum $\Phi_E(\abs{P})$ of the $\abs{P}$ smallest elements of $\NN_{\ge 1} \setminus E$ (formalized as \texttt{scanUnblocked\_le\_sum}).
+
+For~(iii), if $j - i \ge 2$ and $r \in \{i, \dots, j-1\} \setminus F$, then $g_r \ge d$, and $\{i, \dots, j-1\}$ contains at least one other index $r' \neq r$ with $g_{r'} \ge 1$, giving $x_{i,j}(g) \ge g_r + g_{r'} \ge d + 1 > d$ (formalized as \texttt{gapSum\_gt\_d\_of\_unfixed}). Hence $x_{i,j}(g) = d$ can occur only if either $(i, j) \in \cP_{\mathrm{fixed}}(F)$ with $j - i \ge 2$ (since fixed singletons have $v_r < d$) or $j = i + 1$ with $i \notin F$ and $g_i = d$. Injectivity ensures at most one pair realizes $d$, and when the fixed assignment $F$ is invariant under reversal $r \leftrightarrow m - 1 - r$, reflecting $g'_r = g_{m-1-r}$ preserves ruler validity, total length, and state $(d, F, D_{\mathrm{ex}})$ while mapping $r > m - 1 - r$ into $r' = m - 1 - r \le m - 1 - r'$.
+\end{proof}
+
+At any node $(d, F, D_{\mathrm{ex}})$, let $\{(w_\alpha, P_\alpha)\}$ be nonnegative integer weights on free-pair sets $P_\alpha \subseteq \cP_{\mathrm{free}}(F)$, let $\{(\tilde{w}_\beta, i_\beta, \ell_\beta, L_\beta)\}$ be nonnegative integer weights on previously certified contiguous subruler bounds $\sum_{r=i_\beta}^{i_\beta + \ell_\beta - 1} g_r \ge L_\beta$ ($2 \le \ell_\beta + 1 < n$), let $c_r$ denote the resulting total column coverage on gap $r$, and let $M \in \NN_{\ge 1}$ satisfy $c_r \le M$ for every unfixed gap $r \notin F$. Because $g_r = v_r$ for $r \in F$ and $g_r \ge d$ for $r \notin F$ (with $M - c_r \ge 0$ for $r \notin F$), we obtain the exact integer dual lower bound
+\begin{equation}\label{eq:dual-leaf-ineq}
+  M \sum_{r=0}^{m-1} g_r
+  \ge \sum_\alpha w_\alpha \Phi_E(\abs{P_\alpha})
+      + \sum_\beta \tilde{w}_\beta L_\beta
+      + \sum_{r \in F} (M - c_r) v_r
+      + \sum_{r \notin F} (M - c_r) d.
+\end{equation}
+Notice that whereas subruler inequalities are slack at the unbranched root (Proposition~\ref{prop:unshifted-ceiling}), fixing a small gap $g_r \in \{1, 2, 3\}$ immediately activates every subruler window straddling $r$, preventing adjacent LP variables from collapsing simultaneously. Whenever the right-hand side of~\eqref{eq:dual-leaf-ineq} strictly exceeds $M(L - 1)$, integrality of $\sum_{r=0}^{m-1} g_r$ forces $\sum_{r=0}^{m-1} g_r \ge L$, refuting the leaf in exact integer arithmetic (\texttt{checkDualLeaf\_sound}).
+
+\begin{theorem}[Certified finite Golomb ruler lower bounds]\label{thm:shifted-polymatroid}
+The shifted-rank small-difference polymatroid proof trees summarized in Table~\ref{tab:golomb-finite} are valid in pure-kernel \textsf{Lean~4}, establishing the four exact optimal values
+\[
+  G(7) = 25, \qquad G(8) = 34, \qquad G(9) = 44, \qquad G(10) = 55,
+\]
+together with eleven improved formal lower bounds: $G(11) \ge 68$, $G(12) \ge 83$, $G(13) \ge 99$, $G(14) \ge 117$, $G(18) \ge 205$, $G(19) \ge 231$, $G(21) \ge 288$, $G(23) \ge 352$, $G(25) \ge 423$, $G(26) \ge 461$, and $G(27) \ge 501$.
+\end{theorem}
+
+\begin{proof}
+Each constant in Table~\ref{tab:golomb-finite} is proved in \textsf{Lean~4} by applying the general soundness theorem \texttt{golomb\allowbreak Gap\allowbreak Lower\allowbreak Bound\_\allowbreak of\_\allowbreak check\allowbreak Tree} (and its \texttt{Finset~Nat} bridge \texttt{lower\allowbreak Bound\_\allowbreak of\_\allowbreak golomb\allowbreak Gap\allowbreak Lower\allowbreak Bound}) to the inductive certificate tree in \texttt{Golomb\_n7.lean} through \texttt{Golomb\_n27.lean}, inductively supplying only already-proved \textsf{Lean~4} subruler theorems for $s < n$. Pairing the lower bounds $G(7) \ge 25$, $G(8) \ge 34$, $G(9) \ge 44$, and $G(10) \ge 55$ with the explicit Golomb rulers $\{0, 1, 4, 10, 18, 23, 25\}$, $\{0, 1, 4, 9, 15, 22, 32, 34\}$, $\{0, 1, 5, 12, 25, 27, 35, 41, 44\}$, and $\{0, 1, 6, 10, 23, 26, 34, 41, 53, 55\}$ (certified as upper bounds in~\cite{LeapsInBounds2026}) yields the four exact equalities.
+\end{proof}
+
+\begin{table}[htbp]
+\centering
+\caption{Pure-kernel \textsf{Lean~4} lower bounds for $n$-mark Golomb rulers $G(n)$ certified via the shifted-rank small-difference polymatroid hierarchy, compared against the unshifted polymatroid LP ceiling (Proposition~\ref{prop:unshifted-ceiling} / prior \textsf{Lean~4} record in~\cite{LeapsInBounds2026}) and best constructive upper bounds.}
+\label{tab:golomb-finite}
+\footnotesize
+\setlength{\tabcolsep}{5.2pt}
+\begin{tabular}{@{}lcccccl@{}}
+\toprule
+Constant & Prior \textsf{Lean~4} LB & Certified LB & Known UB & Tree Nodes & LP Solves & Formal Status \\
+\midrule
+$G(7)$ & $24$ & $\mathbf{25}$ & $25$ & $103$ & $50$ & Exact ($G(7) = 25$) \\
+$G(8)$ & $32$ & $\mathbf{34}$ & $34$ & $464$ & $212$ & Exact ($G(8) = 34$) \\
+$G(9)$ & $43$ & $\mathbf{44}$ & $44$ & $1{,}257$ & $538$ & Exact ($G(9) = 44$) \\
+$G(10)$ & $54$ & $\mathbf{55}$ & $55$ & $458$ & $210$ & Exact ($G(10) = 55$) \\
+$G(11)$ & $67$ & $\mathbf{68}$ & $72$ & $640$ & $263$ & $+1$ lower bound \\
+$G(12)$ & $82$ & $\mathbf{83}$ & $85$ & $3{,}770$ & $1{,}479$ & $+1$ lower bound \\
+$G(13)$ & $98$ & $\mathbf{99}$ & $106$ & $1{,}546$ & $613$ & $+1$ lower bound \\
+$G(14)$ & $116$ & $\mathbf{117}$ & $127$ & $1{,}878$ & $791$ & $+1$ lower bound \\
+$G(18)$ & $204$ & $\mathbf{205}$ & $216$ & $1{,}491$ & $926$ & $+1$ lower bound \\
+$G(19)$ & $230$ & $\mathbf{231}$ & $246$ & $536$ & $334$ & $+1$ lower bound \\
+$G(21)$ & $287$ & $\mathbf{288}$ & $333$ & $69$ & $5$ & $+1$ lower bound \\
+$G(23)$ & $351$ & $\mathbf{352}$ & $372$ & $76$ & $5$ & $+1$ lower bound \\
+$G(25)$ & $422$ & $\mathbf{423}$ & $480$ & $208$ & $49$ & $+1$ lower bound \\
+$G(26)$ & $460$ & $\mathbf{461}$ & $492$ & $87$ & $5$ & $+1$ lower bound \\
+$G(27)$ & $500$ & $\mathbf{501}$ & $553$ & $347$ & $207$ & $+1$ lower bound \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Observe the tree sizes in Table~\ref{tab:golomb-finite}: for $n = 10$, a classical mark-by-mark backtracking proof requires $635{,}291$ search nodes, whereas the shifted-rank polymatroid tree closes $G(10) = 55$ in $458$ nodes (a reduction factor exceeding $1{,}380$). For larger $n$ whose unshifted LP optimum sits close to an integer---such as $n = 21$ ($L_{\mathrm{poly}}(21) = 286.9442$), $n = 23$ ($350.9655$), and $n = 26$ ($459.9908$)---five HiGHS LP solves and fewer than $90$ tree nodes suffice to certify the $+1$ lower-bound step in the \textsf{Lean~4} kernel.
+
+\section{Formal Verification in \textsf{Lean~4} and Trust Boundary}\label{sec:lean-verification}
+
+All formal proofs and certificates accompanying this paper are compiled under \textsf{Lean~4} (\texttt{leanprover/\allowbreak lean4:v4.36.0}) in two complementary packages: a standalone zero-dependency repository (\texttt{GolombSidonCert}) that builds from scratch in continuous integration without external library downloads, and a Mathlib-integrated module (\texttt{LeapsInBounds.\allowbreak Proofs.\allowbreak Golomb\allowbreak Shifted\allowbreak Polymatroid}) targeting the official \texttt{LeapsInBounds.\allowbreak Golomb.\allowbreak LowerBound} specification of~\cite{LeapsInBounds2026}.
+
+\begin{enumerate}[label=(\arabic*),noitemsep]
+  \item \emph{WT-triple algebraic core and 64-bit dyadic verifier} (\texttt{SidonWT\allowbreak Theory.lean}, \texttt{WTExplicit\allowbreak K30.lean}, \texttt{WTAsymptotic.\allowbreak lean}): formalizes \texttt{two\_\allowbreak level\_\allowbreak step\_\allowbreak sq\_\allowbreak identity}, \texttt{four\_\allowbreak mul\_\allowbreak sub\_\allowbreak sq\_\allowbreak le}, \texttt{two\_\allowbreak level\_\allowbreak boundary\_\allowbreak excess\_\allowbreak bound}, \texttt{quad\_\allowbreak nonneg\_\allowbreak discriminant\_\allowbreak le}, \texttt{two\_\allowbreak level\_\allowbreak discriminant\_\allowbreak exact\_\allowbreak poly}, \texttt{denominator\_\allowbreak reciprocal\_\allowbreak strict\_\allowbreak lower}, \texttt{excised\_\allowbreak table\_\allowbreak gap\_\allowbreak bound}, \texttt{affine\_\allowbreak min\_\allowbreak at\_\allowbreak endpoints}, and the $O(K N^2)$ sliding-window dyadic verifier \texttt{checkDyadic\allowbreak StrongWT}. For $N = 300$, \texttt{checkKnotsRange\_\allowbreak append} partitions the $601$ convolution knots into five contiguous chunks verified via pure kernel reduction (\texttt{decide}).
+  \item \emph{Shifted-rank polymatroid checker and soundness} (\texttt{Shifted\allowbreak Polymatroid.lean} and \texttt{Bridge.\allowbreak lean}): formalizes \texttt{scan\allowbreak Unblocked\_\allowbreak le\_\allowbreak sum} (Lemma~\ref{lem:shifted-polymatroid}(ii) via structural induction without sorting), \texttt{isGolomb\allowbreak Gaps\_\allowbreak revG} (reflection invariance), \texttt{subruler\_\allowbreak isGolomb\allowbreak Gaps} (inductive subruler inheritance), \texttt{checkDual\allowbreak Leaf\_\allowbreak sound}, and \texttt{golomb\allowbreak Gap\allowbreak Lower\allowbreak Bound\_\allowbreak of\_\allowbreak check\allowbreak Tree}. Shared free-pair row-interval lists are packed into self-terminating GMP integers (\texttt{decPacked}) and large trees are partitioned into sub-lemmas of at most $55$ effective nodes (and single-leaf sub-lemmas for $n = 27$) stitched via definitional reduction (\texttt{dsimp} and \texttt{rw}), keeping every generated \textsf{Lean~4} module in a single file below $380\,\mathrm{kB}$.
+  \item \emph{Axiom audit}: Running \texttt{\#print axioms} via \texttt{scripts/\allowbreak verify\_\allowbreak axioms.lean} across all $59$ exported theorems (including \texttt{base\_\allowbreak lower\_2} through \texttt{base\_\allowbreak lower\_29} in \texttt{Baseline\allowbreak Duals.\allowbreak lean}) confirms zero occurrences of \texttt{sorryAx}, zero occurrences of \texttt{Lean.\allowbreak ofReduceBool} (\texttt{native\_\allowbreak decide}), and zero user-defined axioms; every theorem depends solely on standard \textsf{Lean~4} kernel axioms (at most \texttt{propext}, \texttt{Classical.\allowbreak choice}, and \texttt{Quot.\allowbreak sound}).
+\end{enumerate}
+
+The trust boundary between formal kernel verification and standard mathematical prose is therefore explicit: real-variable integration steps (Fubini's theorem, Cauchy--Schwarz--Bunyakovsky on compactly supported step functions, plateau stretching, and asymptotic $O(k^{3/2})$ bookkeeping in Theorem~\ref{thm:ud-sharp}) are proved analytically in Sections~\ref{sec:distribution} and~\ref{sec:nnls-dyadic}, whereas every polynomial cancellation, rational inequality, 64-bit dyadic strong WT-triple witness, and finite Golomb ruler branch-and-cut proof tree is machine-checked in the \textsf{Lean~4} kernel and independently cross-checked in zero-float rational arithmetic by \texttt{verify\_\allowbreak all\_\allowbreak certificates.py}.
+
+\section*{Data and Code Availability}
+
+All \textsf{Lean~4} source files, JSON certificates, table generation scripts, and the standalone zero-float Python verifier are openly available on GitHub at \href{https://github.com/ramuza0113-sketch/golomb-sidon-lean4}{\texttt{github.com/\allowbreak ramuza0113-sketch/\allowbreak golomb-sidon-lean4}} and permanently archived on Zenodo under Software DOI \href{https://doi.org/10.5281/zenodo.24938591}{\texttt{10.5281/\allowbreak zenodo.24938591}} (companion preprint record: \href{https://doi.org/10.5281/zenodo.24938744}{\texttt{10.5281/\allowbreak zenodo.24938744}}). The $15$ formal finite Golomb ruler certificates have also been prepared in the certificate format of the \emph{Leaps in Bounds} repository~\cite{LeapsInBounds2026}.
+
+\section*{Statements and Declarations}
+
+\noindent\textbf{Competing Interests.} The author has no financial or non-financial competing interests to declare, and received no external funding for this work.
+
+\medskip
+\noindent\textbf{Acknowledgment and Disclosure of Generative AI Usage.} Generative artificial intelligence tools (specifically Google DeepMind's Antigravity agent powered by Gemini models) were used extensively throughout this research under the author's direction: to assist in exploring proof strategies for the two-level step-table and excised-table constructions in Section~\ref{sec:distribution}, to implement the Python NNLS optimization, dyadic rounding, and shifted-rank polymatroid branch-and-cut scripts, to translate certificate data and tactic proofs into \textsf{Lean~4}, and to help draft and polish the manuscript in English. Because large language models can introduce subtle algebraic or logical errors, no mathematical claim or numerical certificate relies on unverified model output: every continuous proof step was checked analytically and symbolically, every dyadic WT-triple witness and finite Golomb ruler proof tree was verified independently by the \textsf{Lean~4} proof kernel (\texttt{v4.36.0}, zero \texttt{sorry}, zero \texttt{native\_decide}) and by a standalone zero-float standard-library Python verifier, and the author takes full responsibility for the correctness and integrity of all content in this article.
+
+\begin{thebibliography}{99}
+
+\bibitem{AtkinsonHassenklover1984}
+M.~D.~Atkinson and A.~Hassenklover,
+Sets of integers with distinct differences,
+\emph{Technical Report TR-63}, School of Computer Science, Carleton University, 1984.
+
+\bibitem{BaloghFurediRoy2023}
+J.~Balogh, Z.~F\"uredi, and S.~Roy,
+An upper bound on the size of Sidon sets,
+\emph{Amer.\ Math.\ Monthly} \textbf{130} (2023), no.~5, 437--445.
+
+\bibitem{CaicedoMartosTrujillo2015}
+Y.~Caicedo, C.~A.~Martos, and C.~A.~Trujillo,
+$g$-Golomb rulers,
+\emph{Rev.\ Integr.\ Temas Mat.} \textbf{33} (2015), no.~2, 161--172.
+
+\bibitem{CarterHunterOBryant2025}
+D.~Carter, Z.~Hunter, and K.~O'Bryant,
+On the diameter of finite Sidon sets,
+\emph{Acta Math.\ Hungar.} \textbf{175} (2025), 108--126.
+
+\bibitem{CarterOBryantTao2026}
+D.~Carter, K.~O'Bryant, and T.~Tao,
+On the diameter and distribution of Sidon sets,
+preprint (October 2026), \texttt{arXiv:2610.36207}.
+
+\bibitem{Cilleruelo2000}
+J.~Cilleruelo,
+Gaps in dense Sidon sets,
+\emph{Integers} \textbf{0} (2000), Paper~A11, 1--6.
+
+\bibitem{Cilleruelo2010}
+J.~Cilleruelo,
+Sidon sets in $\NN^d$,
+\emph{J.\ Combin.\ Theory Ser.\ A} \textbf{117} (2010), no.~7, 857--871.
+
+\bibitem{DistributedNetOGR28}
+\texttt{distributed.net},
+Project OGR-28: Optimal Golomb Rulers of Order~28, completed November 2022,
+\url{https://www.distributed.net/OGR}.
+
+\bibitem{DogonRokicki2016}
+G.~Dogon and T.~Rokicki,
+Larger Golomb rulers,
+\emph{Gathering~4 Gardner~12} (2016), available at \url{https://cube20.org/golomb/}.
+
+\bibitem{EberhardManners2023}
+S.~Eberhard and F.~Manners,
+The apparent structure of dense Sidon sets,
+\emph{Electron.\ J.\ Combin.} \textbf{30} (2023), no.~1, Paper~P1.33, 1--21.
+
+\bibitem{ErdosFreud1991}
+P.~Erd\H{o}s and R.~Freud,
+On sums of a Sidon-sequence,
+\emph{J.\ Number Theory} \textbf{38} (1991), no.~2, 196--205.
+
+\bibitem{ErdosTuran1941}
+P.~Erd\H{o}s and P.~Tur\'an,
+On a problem of Sidon in additive number theory, and on some related problems,
+\emph{J.\ London Math.\ Soc.} \textbf{16} (1941), 212--215.
+
+\bibitem{Graham1996}
+S.~W.~Graham,
+$B_h$ sequences,
+in \emph{Analytic Number Theory, Vol.~1 (Allerton Park, IL, 1995)},
+Progr.\ Math., vol.~138, Birkh\"auser, Boston, 1996, pp.~431--449.
+
+\bibitem{HouZhao2026}
+J.~Hou and H.~Zhao,
+An improved upper bound for finite Sidon sets via vector-valued smoothing,
+preprint (July 2026), \texttt{arXiv:2607.01169}.
+
+\bibitem{Lindstrom1969}
+B.~Lindstr\"om,
+An inequality for $B_2$-sequences,
+\emph{J.\ Combin.\ Theory} \textbf{6} (1969), 211--212.
+
+\bibitem{LeapsInBounds2026}
+D.~Munro et~al.,
+\emph{Leaps in Bounds}: Formalized extremal bounds in \textsf{Lean~4},
+\url{https://github.com/daniel-munro/leaps-in-bounds}, accessed December 2026.
+
+\bibitem{OBryant2004}
+K.~O'Bryant,
+A complete annotated bibliography of work related to Sidon sequences,
+\emph{Electron.\ J.\ Combin.} (2004), Dynamic Survey~DS11, 1--39.
+
+\bibitem{Shearer1990}
+J.~B.~Shearer,
+Some new optimum Golomb rulers,
+\emph{IEEE Trans.\ Inform.\ Theory} \textbf{36} (1990), no.~1, 183--184.
+
+\bibitem{Singer1938}
+J.~Singer,
+A theorem in finite projective geometry and some applications to number theory,
+\emph{Trans.\ Amer.\ Math.\ Soc.} \textbf{43} (1938), no.~3, 377--385.
+
+\end{thebibliography}
+
+\end{document}

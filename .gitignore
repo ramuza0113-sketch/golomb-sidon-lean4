@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+lean4/.lake/
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.toc
+paper/*.fls
+paper/*.fdb_latexmk
+paper/*.synctex.gz
+paper/Cover_Letter.*
+generated_tables_preview.txt
